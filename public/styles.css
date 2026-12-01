@@ -90,6 +90,7 @@ select {
 }
 .icon-btn:hover { background: var(--line); }
 .icon-btn:active { transform: scale(.94); }
+.icon-btn[hidden] { display: none !important; }
 .icon-btn.small { width: 28px; height: 28px; font-size: 15px; }
 
 .trust-note { flex: 0 0 auto; margin: 0; padding: 7px 14px; background: #3a2f12; color: #f7d48a; font-size: 11px; line-height: 1.4; border-bottom: 1px solid var(--line); }
@@ -365,15 +366,18 @@ body.light .alert-count.has-alerts { color: #fff; }
   .sidebar {
     position: absolute; inset: 0; z-index: 30;
     border-right: 0; border-bottom: 0;
-    transform: translateY(100%); transition: transform .22s ease;
+    transform: translateY(100%); visibility: hidden;
+    transition: transform .22s ease, visibility .22s;
     will-change: transform;
   }
-  body.view-list .sidebar { transform: translateY(0); }
+  body.view-list .sidebar { transform: translateY(0); visibility: visible; }
   body.view-list .map-area { pointer-events: none; }
+  body.view-list .arrival-panel { display: none; }
 
   .mobile-nav { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 800; height: calc(54px + env(safe-area-inset-bottom)); padding: 0 8px env(safe-area-inset-bottom); background: var(--panel); border-top: 1px solid var(--line); box-shadow: 0 -6px 18px #0004; }
   .mobile-nav-btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; background: transparent; border: 0; color: var(--muted); font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; }
   .mobile-nav-btn.active { color: var(--accent); }
+  .mobile-nav-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
   .mobile-nav-btn span { font-size: 13px; }
 
   .search-box { margin: 10px 10px 8px; }
@@ -383,9 +387,9 @@ body.light .alert-count.has-alerts { color: #fff; }
   .filter-row { padding: 0 10px 8px; font-size: 11px; }
   .tabs { padding: 0 10px; }
   .tab { padding: 9px 3px; font-size: 12px; }
-  .list { padding: 6px; }
+  .list { padding: 6px 6px calc(54px + env(safe-area-inset-bottom)); }
   .row { padding: 10px 9px; gap: 8px; }
-  .side-foot { padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
+  .side-foot { padding: 8px 10px calc(62px + env(safe-area-inset-bottom)); }
 
   .donation-card { margin: 8px; padding: 8px 10px; }
   .donation-qr img { width: 118px; height: 118px; }
@@ -407,8 +411,9 @@ body.light .alert-count.has-alerts { color: #fff; }
   .brand-text { display: none; }
   #themeBtn { display: none; }
   .top-actions { gap: 5px; }
-  .icon-btn { width: 30px; height: 30px; font-size: 14px; }
-  .icon-btn.small { width: 24px; height: 24px; }
+  .icon-btn { width: 40px; height: 40px; font-size: 16px; }
+  .icon-btn.small { width: 32px; height: 32px; font-size: 15px; }
+  .chip, .tab { min-height: 42px; }
   .alert-dock { min-width: 0; }
   .alert-toggle { padding: 7px 8px; }
   .alert-toggle span:nth-child(2) { display: none; }

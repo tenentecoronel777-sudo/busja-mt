@@ -58,7 +58,7 @@ Não existe GTFS-Realtime público para Cuiabá/Várzea Grande. O site consome o
 ## Verificação
 
 ```bash
-npm test      # 47 testes unitários/de integração
+npm test      # 49 testes unitários/de integração
 npm run verify
 ```
 

@@ -1,5 +1,6 @@
 /* BusJá — frontend independente. Consome apenas a API local deste site. */
 const $ = (selector) => document.querySelector(selector)
+const MOBILE_TRANSITION_MS = 240
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -46,6 +47,8 @@ const state = {
 function setMobileView(view) {
   const isList = view === 'list'
   document.body.classList.toggle('view-list', isList)
+  const sidebar = $('.sidebar')
+  if (sidebar) sidebar.inert = !isList
   const mapBtn = $('#viewMap')
   const listBtn = $('#viewList')
   if (mapBtn) {
@@ -56,7 +59,9 @@ function setMobileView(view) {
     listBtn.classList.toggle('active', isList)
     listBtn.setAttribute('aria-pressed', String(isList))
   }
-  if (!isList) setTimeout(() => map.invalidateSize(), 240)
+  if (!isList && window.innerWidth <= 900) {
+    setTimeout(() => map.invalidateSize(), MOBILE_TRANSITION_MS)
+  }
 }
 
 function readFavorites() {
@@ -587,6 +592,14 @@ $('#refresh').addEventListener('change', (event) => {
 $('#refreshBtn').addEventListener('click', () => { loadVehicles(); toast('Atualizando…') })
 $('#viewMap')?.addEventListener('click', () => setMobileView('map'))
 $('#viewList')?.addEventListener('click', () => setMobileView('list'))
+$('#viewDonate')?.addEventListener('click', () => {
+  setMobileView('list')
+  const hidden = isDonationHidden()
+  const target = hidden ? $('#showDonation') : $('#donationCard')
+  if (!hidden && target) target.open = true
+  setTimeout(() => target?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), MOBILE_TRANSITION_MS)
+})
+setMobileView('map')
 $('#closeArrivals').addEventListener('click', () => {
   state.selectionGeneration += 1
   $('#arrivalPanel').classList.add('hidden')

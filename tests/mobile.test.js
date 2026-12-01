@@ -12,6 +12,7 @@ test('mobile layout has a map/list switcher in the document', () => {
   assert.match(html, /<nav class="mobile-nav"/)
   assert.match(html, /id="viewMap"/)
   assert.match(html, /id="viewList"/)
+  assert.match(html, /id="viewDonate"/)
 })
 
 test('mobile stylesheet keeps the map full-bleed and slides the list in', () => {
@@ -33,9 +34,12 @@ test('small phones hide non-essential actions and fit the legend', () => {
 test('selection from the list switches the phone view to the map', () => {
   const js = read('public/app.js')
   assert.match(js, /function setMobileView/)
-  const mapSwitches = js.match(/setMobileView\('map'\)/g) || []
-  assert.ok(
-    mapSwitches.length >= 2,
-    `expected at least 2 map switches, got ${mapSwitches.length}`
-  )
+  assert.match(js, /async function selectLine\(line\)[\s\S]*?setMobileView\('map'\)/)
+  assert.match(js, /async function selectStop\(stop\)[\s\S]*?setMobileView\('map'\)/)
+})
+
+test('donation shortcut opens the PIX card from the phone navigation', () => {
+  const js = read('public/app.js')
+  assert.match(js, /#viewDonate.*addEventListener\('click'/)
+  assert.match(js, /scrollIntoView/)
 })
