@@ -236,6 +236,7 @@ body:not(.light) .leaflet-tile-pane { filter: brightness(.72) saturate(.85) cont
 }
 .credit { flex: 0 0 auto; padding: 5px 14px; font-size: 10px; color: var(--muted); background: var(--bg); border-top: 1px solid var(--line); text-align: center; }
 .credit a { color: var(--accent-2); }
+.mobile-nav { display: none; }
 
 /* ---------- Filtro/saúde ---------- */
 .filter-row { padding: 0 14px 10px; color: var(--muted); font-size: 12px; }
@@ -340,12 +341,67 @@ body.light .alert-count.has-alerts { color: #fff; }
 .star-btn { background: none; border: 0; cursor: pointer; color: var(--warn); font-size: 16px; padding: 2px 5px; }
 .star-btn:hover { transform: scale(1.15); }
 
+/* ---------- Mobile: mapa cheio + lista deslizante ---------- */
 @media (max-width: 900px) {
-  .layout { grid-template-columns: 1fr; grid-template-rows: minmax(180px, 38%) 1fr; }
-  .sidebar { border-right: 0; border-bottom: 1px solid var(--line); }
-  .arrival-panel { width: min(340px, calc(100% - 28px)); top: 8px; right: 8px; max-height: 55%; }
-  .refresh-wrap span { display: none; }
-  .brand-text small { display: none; }
+  body { font-size: 13px; }
+
+  .topbar { height: 54px; flex-basis: 54px; padding: 0 10px; gap: 8px; }
+  .brand { gap: 7px; }
+  .brand-mark { width: 32px; height: 32px; border-radius: 9px; }
+  .brand-mark svg { width: 22px; height: 22px; }
+  .brand-text strong { font-size: 16px; }
+  .top-actions { gap: 6px; }
+  .clock, .refresh-wrap span, .brand-text small { display: none; }
+  .refresh-wrap select { padding: 4px 5px; font-size: 11px; }
+  .pill { padding: 4px 8px; font-size: 11px; }
+  .icon-btn { width: 32px; height: 32px; border-radius: 8px; font-size: 15px; }
+  .icon-btn.small { width: 26px; height: 26px; font-size: 14px; }
+
+  .trust-note { padding: 5px 10px; font-size: 10px; line-height: 1.35; }
+  .trust-detail { display: none; }
+
+  .layout { position: relative; display: block; min-height: 0; }
+  .map-area { position: absolute; inset: 0; }
+  .sidebar {
+    position: absolute; inset: 0; z-index: 30;
+    border-right: 0; border-bottom: 0;
+    transform: translateY(100%); transition: transform .22s ease;
+    will-change: transform;
+  }
+  body.view-list .sidebar { transform: translateY(0); }
+  body.view-list .map-area { pointer-events: none; }
+
+  .mobile-nav { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 800; height: calc(54px + env(safe-area-inset-bottom)); padding: 0 8px env(safe-area-inset-bottom); background: var(--panel); border-top: 1px solid var(--line); box-shadow: 0 -6px 18px #0004; }
+  .mobile-nav-btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; background: transparent; border: 0; color: var(--muted); font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; }
+  .mobile-nav-btn.active { color: var(--accent); }
+  .mobile-nav-btn span { font-size: 13px; }
+
+  .search-box { margin: 10px 10px 8px; }
+  .search-box input { padding: 9px 0; }
+  .chips { padding: 0 10px 8px; }
+  .chip { padding: 8px 4px; font-size: 11px; }
+  .filter-row { padding: 0 10px 8px; font-size: 11px; }
+  .tabs { padding: 0 10px; }
+  .tab { padding: 9px 3px; font-size: 12px; }
+  .list { padding: 6px; }
+  .row { padding: 10px 9px; gap: 8px; }
+  .side-foot { padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
+
+  .donation-card { margin: 8px; padding: 8px 10px; }
+  .donation-qr img { width: 118px; height: 118px; }
+  .donation-restore { margin: 8px 10px; }
+
+  .alert-dock { top: 8px; left: auto; right: 8px; }
+  .alert-body { width: min(320px, calc(100vw - 16px)); max-height: 45vh; }
+
+  .arrival-panel { left: 8px; right: 8px; top: auto; bottom: calc(62px + env(safe-area-inset-bottom)); width: auto; max-height: 58%; border-radius: 16px 16px 12px 12px; }
+  .legend { left: 8px; right: 8px; bottom: calc(62px + env(safe-area-inset-bottom)); justify-content: center; gap: 10px; padding: 6px 8px; font-size: 10px; }
+  body.has-arrivals .legend { display: none; }
+  .toast { bottom: calc(72px + env(safe-area-inset-bottom)); }
+
+  .leaflet-bottom.leaflet-right { bottom: calc(54px + env(safe-area-inset-bottom)); }
+  .leaflet-control-attribution { font-size: 9px !important; }
+  .credit { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }

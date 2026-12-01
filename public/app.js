@@ -43,6 +43,22 @@ const state = {
   nearbyCenter: null
 }
 
+function setMobileView(view) {
+  const isList = view === 'list'
+  document.body.classList.toggle('view-list', isList)
+  const mapBtn = $('#viewMap')
+  const listBtn = $('#viewList')
+  if (mapBtn) {
+    mapBtn.classList.toggle('active', !isList)
+    mapBtn.setAttribute('aria-pressed', String(!isList))
+  }
+  if (listBtn) {
+    listBtn.classList.toggle('active', isList)
+    listBtn.setAttribute('aria-pressed', String(isList))
+  }
+  if (!isList) setTimeout(() => map.invalidateSize(), 240)
+}
+
 function readFavorites() {
   try {
     const value = JSON.parse(safeStorage.get('busja.favorites') || '[]')
@@ -210,6 +226,7 @@ async function clearLineFilter() {
   routeGroup.clearLayers()
   highlightLayer.clearLayers()
   $('#arrivalPanel').classList.add('hidden')
+  document.body.classList.remove('has-arrivals')
   renderVehicles()
   renderList()
   toast('Mostrando todos os ônibus')
@@ -218,11 +235,13 @@ async function clearLineFilter() {
 
 async function selectLine(line) {
   if (!line) return
+  setMobileView('map')
   if (state.selectedLine?.id === line.id) { await clearLineFilter(); return }
   const generation = ++state.selectionGeneration
   state.selectedLine = line
   state.selectedStop = null
   $('#arrivalPanel').classList.add('hidden')
+  document.body.classList.remove('has-arrivals')
   highlightLayer.clearLayers()
   renderList()
   renderVehicles()
@@ -251,6 +270,7 @@ async function selectLine(line) {
 
 async function selectStop(stop) {
   if (!stop || !Number.isFinite(stop.lat) || !Number.isFinite(stop.lng)) return
+  setMobileView('map')
   const generation = ++state.selectionGeneration
   state.selectedStop = stop
   state.selectedLine = null
@@ -265,6 +285,7 @@ async function selectStop(stop) {
   $('#apAddress').textContent = stop.endereco || ''
   $('#favStop').textContent = state.favorites.some((f) => f.id === stop.id) ? '★' : '☆'
   $('#arrivalPanel').classList.remove('hidden')
+  document.body.classList.add('has-arrivals')
   renderList()
   await loadArrivals(generation)
 }
@@ -564,9 +585,12 @@ $('#refresh').addEventListener('change', (event) => {
   toast(`Atualização a cada ${state.refreshMs / 1000} segundos`)
 })
 $('#refreshBtn').addEventListener('click', () => { loadVehicles(); toast('Atualizando…') })
+$('#viewMap')?.addEventListener('click', () => setMobileView('map'))
+$('#viewList')?.addEventListener('click', () => setMobileView('list'))
 $('#closeArrivals').addEventListener('click', () => {
   state.selectionGeneration += 1
   $('#arrivalPanel').classList.add('hidden')
+  document.body.classList.remove('has-arrivals')
   state.selectedStop = null
   highlightLayer.clearLayers()
   renderList()

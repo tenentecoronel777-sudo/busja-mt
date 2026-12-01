@@ -44,7 +44,7 @@
 
   <p class="trust-note" id="trustNote">
     <strong>Não oficial · informativo · não use para segurança.</strong>
-    ETA estimada; dados podem atrasar/cache/offline; “suspeita” não é avaria confirmada. <a href="sobre.html">Sobre, fontes e privacidade</a>.
+    <span class="trust-detail">ETA estimada; dados podem atrasar/cache/offline; “suspeita” não é avaria confirmada. </span><a href="sobre.html">Sobre, fontes e privacidade</a>.
   </p>
 
   <main class="layout">
@@ -139,6 +139,11 @@
       <div class="toast hidden" id="toast" role="status"></div>
     </section>
   </main>
+
+  <nav class="mobile-nav" aria-label="Visualização">
+    <button id="viewMap" class="mobile-nav-btn active" type="button" aria-pressed="true">🗺️ <span>Mapa</span></button>
+    <button id="viewList" class="mobile-nav-btn" type="button" aria-pressed="false">☰ <span>Lista</span></button>
+  </nav>
 
   <footer class="credit">
     Dados de telemetria pública da frota (MTU) · Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="sobre.html">Sobre/fontes/privacidade</a> · Não oficial · não use para segurança · sem anúncios hoje.

@@ -1,0 +1,33 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const read = (file) => readFileSync(join(root, file), 'utf8')
+
+test('mobile layout has a map/list switcher in the document', () => {
+  const html = read('public/index.html')
+  assert.match(html, /<nav class="mobile-nav"/)
+  assert.match(html, /id="viewMap"/)
+  assert.match(html, /id="viewList"/)
+})
+
+test('mobile stylesheet keeps the map full-bleed and slides the list in', () => {
+  const css = read('public/styles.css')
+  assert.match(css, /@media \(max-width: 900px\)/)
+  assert.match(css, /\.mobile-nav \{ display: flex/)
+  assert.match(css, /body\.view-list \.sidebar/)
+  assert.match(css, /\.map-area \{ position: absolute; inset: 0/)
+})
+
+test('selection from the list switches the phone view to the map', () => {
+  const js = read('public/app.js')
+  assert.match(js, /function setMobileView/)
+  const mapSwitches = js.match(/setMobileView\('map'\)/g) || []
+  assert.ok(
+    mapSwitches.length >= 2,
+    `expected at least 2 map switches, got ${mapSwitches.length}`
+  )
+})
