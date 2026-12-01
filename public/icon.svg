@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="BusJá">
+  <rect width="512" height="512" rx="96" fill="#0d1117"/>
+  <circle cx="256" cy="256" r="220" fill="#123429"/>
+  <g fill="none" stroke="#38d39f" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="150" y="150" width="212" height="176" rx="40"/>
+    <path d="M150 226h212M204 372v34M308 372v34M204 318h4M304 318h4"/>
+  </g>
+  <circle cx="256" cy="256" r="40" fill="#38d39f"/>
+</svg>

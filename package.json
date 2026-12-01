@@ -1,0 +1,16 @@
+{
+  "name": "bus-ja",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Monitor de ônibus em tempo real para Cuiabá e Várzea Grande - MT",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test tests/*.test.js",
+    "verify": "node --test tests/*.test.js && node --check server.js && node --check public/app.js && node --check public/sw.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
