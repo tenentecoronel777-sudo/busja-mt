@@ -395,13 +395,24 @@ body.light .alert-count.has-alerts { color: #fff; }
   .alert-body { width: min(320px, calc(100vw - 16px)); max-height: 45vh; }
 
   .arrival-panel { left: 8px; right: 8px; top: auto; bottom: calc(62px + env(safe-area-inset-bottom)); width: auto; max-height: 58%; border-radius: 16px 16px 12px 12px; }
-  .legend { left: 8px; right: 8px; bottom: calc(62px + env(safe-area-inset-bottom)); justify-content: center; gap: 10px; padding: 6px 8px; font-size: 10px; }
+  .legend { display: grid; grid-template-columns: 1fr 1fr; left: 8px; right: 8px; bottom: calc(62px + env(safe-area-inset-bottom)); gap: 4px 10px; padding: 6px 8px; font-size: 10px; }
   body.has-arrivals .legend { display: none; }
   .toast { bottom: calc(72px + env(safe-area-inset-bottom)); }
 
   .leaflet-bottom.leaflet-right { bottom: calc(54px + env(safe-area-inset-bottom)); }
   .leaflet-control-attribution { font-size: 9px !important; }
   .credit { display: none; }
+}
+@media (max-width: 430px) {
+  .brand-text { display: none; }
+  #themeBtn { display: none; }
+  .top-actions { gap: 5px; }
+  .icon-btn { width: 30px; height: 30px; font-size: 14px; }
+  .icon-btn.small { width: 24px; height: 24px; }
+  .alert-dock { min-width: 0; }
+  .alert-toggle { padding: 7px 8px; }
+  .alert-toggle span:nth-child(2) { display: none; }
+  .mobile-nav-btn { min-width: 0; padding: 0 4px; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }

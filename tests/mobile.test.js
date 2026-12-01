@@ -22,6 +22,14 @@ test('mobile stylesheet keeps the map full-bleed and slides the list in', () => 
   assert.match(css, /\.map-area \{ position: absolute; inset: 0/)
 })
 
+test('small phones hide non-essential actions and fit the legend', () => {
+  const css = read('public/styles.css')
+  assert.match(css, /\.legend \{ display: grid; grid-template-columns: 1fr 1fr/)
+  assert.match(css, /@media \(max-width: 430px\)/)
+  assert.match(css, /#themeBtn \{ display: none; \}/)
+  assert.match(css, /\.alert-toggle span:nth-child\(2\) \{ display: none; \}/)
+})
+
 test('selection from the list switches the phone view to the map', () => {
   const js = read('public/app.js')
   assert.match(js, /function setMobileView/)
