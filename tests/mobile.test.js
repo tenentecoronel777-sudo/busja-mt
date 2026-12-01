@@ -20,7 +20,7 @@ test('mobile stylesheet keeps the map full-bleed and slides the list in', () => 
   assert.match(css, /@media \(max-width: 900px\)/)
   assert.match(css, /\.mobile-nav \{ display: flex/)
   assert.match(css, /body\.view-list \.sidebar/)
-  assert.match(css, /\.map-area \{ position: absolute; inset: 0/)
+  assert.match(css, /\.map-area \{ position: absolute; inset: 0; z-index: 1/)
 })
 
 test('small phones hide non-essential actions and fit the legend', () => {

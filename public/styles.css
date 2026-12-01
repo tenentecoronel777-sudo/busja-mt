@@ -362,7 +362,7 @@ body.light .alert-count.has-alerts { color: #fff; }
   .trust-detail { display: none; }
 
   .layout { position: relative; display: block; min-height: 0; }
-  .map-area { position: absolute; inset: 0; }
+  .map-area { position: absolute; inset: 0; z-index: 1; }
   .sidebar {
     position: absolute; inset: 0; z-index: 30;
     border-right: 0; border-bottom: 0;
