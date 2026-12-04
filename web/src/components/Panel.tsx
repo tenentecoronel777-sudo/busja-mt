@@ -1,4 +1,5 @@
 import { BusFront, Heart, Info, MapPin, SearchX, TriangleAlert } from 'lucide-react'
+import { formatAge } from '../lib/format'
 import type { Arrival, Line, RouteResult, Status, Stop, Vehicle } from '../lib/types'
 import { EmptyState } from './EmptyState'
 import { LineDetails } from './LineDetails'
@@ -190,6 +191,17 @@ export function Panel(props: PanelProps) {
       </header>
 
       <div className="hide-scrollbar min-h-0 flex-1 overflow-y-auto px-3 pb-6">
+        {(offline || status?.stale) && (
+          <div className="mb-2 mt-1 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-medium leading-snug text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
+            <TriangleAlert size={14} className="mt-0.5 shrink-0" />
+            <span>
+              {status
+                ? `Dados de ${formatAge(status.geradoEm, now)}. As posições podem estar desatualizadas.`
+                : 'Sem conexão com o servidor. Tentando reconectar…'}
+            </span>
+          </div>
+        )}
+
         {selectedStop ? (
           <StopDetails
             stop={selectedStop}
