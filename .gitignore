@@ -1,5 +1,11 @@
 node_modules/
-data/
+dist/
+coverage/
 *.log
 .DS_Store
 .env
+.env.*
+!.env.example
+web/.vite/
+server/dist/
+web/dist/

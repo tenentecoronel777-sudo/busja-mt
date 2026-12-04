@@ -1,0 +1,313 @@
+import { BusFront, Heart, Info, MapPin, SearchX, TriangleAlert } from 'lucide-react'
+import type { Arrival, Line, RouteResult, Status, Stop, Vehicle } from '../lib/types'
+import { EmptyState } from './EmptyState'
+import { LineDetails } from './LineDetails'
+import { LineRow } from './LineRow'
+import { Logo } from './Logo'
+import { SearchBar } from './SearchBar'
+import { StatusChip } from './StatusChip'
+import { StopDetails } from './StopDetails'
+import { StopsPanel } from './StopsPanel'
+import { ThemeToggle } from './ThemeToggle'
+
+export type PanelTab = 'lines' | 'stops'
+
+export interface PanelProps {
+  variant: 'desktop' | 'sheet'
+  query: string
+  onQuery: (value: string) => void
+  tab: PanelTab
+  onTab: (tab: PanelTab) => void
+  lines: Line[]
+  linesLoading: boolean
+  linesError: string | null
+  onRetry: () => void
+  selectedLine: Line | null
+  route: RouteResult | undefined
+  routeLoading: boolean
+  vehicles: Vehicle[]
+  onSelectLine: (line: Line) => void
+  onClearLine: () => void
+  onFocusDirection: (index: number) => void
+  stops: Stop[]
+  stopsLoading: boolean
+  locating: boolean
+  stopsError: string | null
+  activeStopId: string | null
+  onSelectStop: (stop: Stop) => void
+  onLocate: () => void
+  selectedStop: Stop | null
+  arrivals: Arrival[]
+  arrivalsLoading: boolean
+  arrivalsError: string | null
+  onClearStop: () => void
+  onSelectLineNumber: (numero: string) => void
+  onRefreshArrivals: () => void
+  status: Status | undefined
+  offline: boolean
+  now: number
+  version: string
+  dark: boolean
+  onToggleTheme: () => void
+  onOpenAbout: () => void
+  onOpenDonation: () => void
+}
+
+function LineListSkeleton() {
+  return (
+    <div className="space-y-1.5" aria-hidden>
+      {[0, 1, 2, 3, 4, 5].map((item) => (
+        <div key={item} className="flex items-center gap-3 rounded-2xl px-2.5 py-2.5">
+          <div className="h-7 w-14 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700" />
+          <div className="flex-1 space-y-1.5">
+            <div className="h-3 w-2/3 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+            <div className="h-2.5 w-1/3 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function Panel(props: PanelProps) {
+  const {
+    variant,
+    query,
+    onQuery,
+    tab,
+    onTab,
+    lines,
+    linesLoading,
+    linesError,
+    onRetry,
+    selectedLine,
+    route,
+    routeLoading,
+    vehicles,
+    onSelectLine,
+    onClearLine,
+    onFocusDirection,
+    stops,
+    stopsLoading,
+    locating,
+    stopsError,
+    activeStopId,
+    onSelectStop,
+    onLocate,
+    selectedStop,
+    arrivals,
+    arrivalsLoading,
+    arrivalsError,
+    onClearStop,
+    onSelectLineNumber,
+    onRefreshArrivals,
+    status,
+    offline,
+    now,
+    version,
+    dark,
+    onToggleTheme,
+    onOpenAbout,
+    onOpenDonation
+  } = props
+
+  const activeLineId = selectedLine?.id ?? null
+  const isDesktop = variant === 'desktop'
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <header className={`shrink-0 px-4 ${isDesktop ? 'pt-5' : 'pt-1'}`}>
+        <div className="flex items-center justify-between gap-2">
+          <Logo compact={!isDesktop} />
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onOpenDonation}
+              aria-label="Apoiar o BusJá"
+              title="Apoiar o BusJá"
+              className="grid h-9 w-9 place-items-center rounded-xl border border-slate-200 bg-white text-rose-500 transition hover:border-rose-200 hover:bg-rose-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-rose-500/40 dark:hover:bg-rose-500/10"
+            >
+              <Heart size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={onOpenAbout}
+              aria-label="Sobre o BusJá"
+              title="Sobre"
+              className="grid h-9 w-9 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-brand-300 hover:text-brand-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-brand-500 dark:hover:text-brand-300"
+            >
+              <Info size={16} />
+            </button>
+            <ThemeToggle dark={dark} onToggle={onToggleTheme} />
+          </div>
+        </div>
+
+        <div className="mt-3">
+          <SearchBar
+            value={query}
+            onChange={onQuery}
+            placeholder={tab === 'lines' ? 'Buscar linha (ex.: 024)' : 'Buscar parada ou rua'}
+          />
+        </div>
+
+        <div className="mt-3 flex items-center justify-between gap-2 pb-3">
+          <div
+            role="tablist"
+            aria-label="Seções"
+            className="flex rounded-xl bg-slate-100 p-0.5 dark:bg-slate-800"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'lines'}
+              onClick={() => onTab('lines')}
+              className={`inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-[11px] font-bold transition ${
+                tab === 'lines'
+                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
+                  : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              <BusFront size={13} />
+              Linhas
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'stops'}
+              onClick={() => onTab('stops')}
+              className={`inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-[11px] font-bold transition ${
+                tab === 'stops'
+                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
+                  : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              <MapPin size={13} />
+              Paradas
+            </button>
+          </div>
+          <StatusChip status={status} now={now} compact offline={offline} />
+        </div>
+      </header>
+
+      <div className="hide-scrollbar min-h-0 flex-1 overflow-y-auto px-3 pb-6">
+        {selectedStop ? (
+          <StopDetails
+            stop={selectedStop}
+            arrivals={arrivals}
+            loading={arrivalsLoading}
+            error={arrivalsError}
+            onBack={onClearStop}
+            onSelectLine={onSelectLineNumber}
+            onRefresh={onRefreshArrivals}
+          />
+        ) : selectedLine ? (
+          <LineDetails
+            line={selectedLine}
+            route={route}
+            routeLoading={routeLoading}
+            vehicles={vehicles}
+            onBack={onClearLine}
+            onFocusDirection={onFocusDirection}
+          />
+        ) : tab === 'lines' ? (
+          <div className="animate-slide-up">
+            <div className="flex items-center justify-between px-1 pb-1.5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                {query ? 'Resultados' : 'Linhas em circulação'}
+              </p>
+              {!linesLoading && (
+                <span className="text-[10px] font-semibold text-slate-400">
+                  {lines.length} {lines.length === 1 ? 'linha' : 'linhas'}
+                </span>
+              )}
+            </div>
+
+            {linesLoading && <LineListSkeleton />}
+
+            {!linesLoading && linesError && (
+              <EmptyState
+                icon={<TriangleAlert size={20} />}
+                title="Não foi possível carregar"
+                description={linesError}
+                action={
+                  <button
+                    type="button"
+                    onClick={onRetry}
+                    className="rounded-full bg-brand-600 px-4 py-1.5 text-xs font-bold text-white"
+                  >
+                    Tentar de novo
+                  </button>
+                }
+              />
+            )}
+
+            {!linesLoading && !linesError && lines.length === 0 && (
+              <EmptyState
+                icon={<SearchX size={20} />}
+                title="Nenhuma linha encontrada"
+                description={`Não encontramos resultados para “${query}”. Tente apenas o número, como 024.`}
+                action={
+                  <button
+                    type="button"
+                    onClick={() => onQuery('')}
+                    className="rounded-full bg-slate-900 px-4 py-1.5 text-xs font-bold text-white dark:bg-white dark:text-slate-900"
+                  >
+                    Limpar busca
+                  </button>
+                }
+              />
+            )}
+
+            {!linesLoading && !linesError && lines.length > 0 && (
+              <div className="space-y-0.5">
+                {lines.map((line) => (
+                  <LineRow
+                    key={line.id}
+                    line={line}
+                    active={activeLineId === line.id}
+                    onSelect={onSelectLine}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <StopsPanel
+            stops={stops}
+            loading={stopsLoading}
+            locating={locating}
+            error={stopsError}
+            activeStopId={activeStopId}
+            onSelect={onSelectStop}
+            onLocate={onLocate}
+          />
+        )}
+      </div>
+
+      {isDesktop && (
+        <footer className="safe-bottom shrink-0 border-t border-slate-100 px-5 py-3 dark:border-slate-800">
+          <div className="flex items-center justify-between text-[10px] font-medium text-slate-400">
+            <span>v{version} · dados: pontoos.com.br</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onOpenAbout}
+                className="hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                Sobre
+              </button>
+              <span aria-hidden>·</span>
+              <button
+                type="button"
+                onClick={onOpenDonation}
+                className="font-semibold text-rose-500 hover:text-rose-600"
+              >
+                Apoiar
+              </button>
+            </div>
+          </div>
+        </footer>
+      )}
+    </div>
+  )
+}

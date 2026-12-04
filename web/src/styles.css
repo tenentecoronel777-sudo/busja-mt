@@ -1,0 +1,247 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --brand: #03a2ef;
+    --brand-strong: #0082cc;
+    --surface: #ffffff;
+    --surface-muted: #f1f5f9;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --text-muted: #64748b;
+  }
+
+  .dark {
+    color-scheme: dark;
+    --brand: #38bdf8;
+    --brand-strong: #7dd3fc;
+    --surface: #0f172a;
+    --surface-muted: #1e293b;
+    --border: #1e293b;
+    --text: #e2e8f0;
+    --text-muted: #94a3b8;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--surface-muted);
+    color: var(--text);
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+  }
+
+  button,
+  input {
+    font: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .glass {
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    box-shadow: 0 12px 32px -16px rgba(15, 23, 42, 0.28);
+  }
+
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .safe-top {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .hide-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(100, 116, 139, 0.35) transparent;
+  }
+
+  .hide-scrollbar::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .hide-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(100, 116, 139, 0.3);
+    border-radius: 999px;
+  }
+
+  .line-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 3.25rem;
+    padding: 0.3rem 0.5rem;
+    border-radius: 0.65rem;
+    color: #fff;
+    font-weight: 800;
+    font-size: 0.8rem;
+    letter-spacing: 0.01em;
+    line-height: 1;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  }
+}
+
+/* ---------- Mapa ---------- */
+.leaflet-container {
+  background: #e9eef5;
+  font-family: inherit;
+  font-size: 0.875rem;
+  outline: none;
+}
+
+.dark .leaflet-container {
+  background: #0b1220;
+}
+
+.leaflet-tile-pane {
+  filter: grayscale(0.5) brightness(1.04) contrast(0.94) saturate(0.85);
+}
+
+.dark .leaflet-tile-pane {
+  filter: grayscale(0.3) brightness(0.9) contrast(1.05) saturate(0.9);
+}
+
+.leaflet-control-attribution {
+  background: color-mix(in srgb, var(--surface) 82%, transparent) !important;
+  color: var(--text-muted) !important;
+  font-size: 10px !important;
+  padding: 2px 6px !important;
+  border-radius: 8px 0 0 0;
+}
+
+.leaflet-control-attribution a {
+  color: var(--brand-strong) !important;
+}
+
+.leaflet-bar a {
+  color: var(--text) !important;
+  background: var(--surface) !important;
+  border-color: var(--border) !important;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 14px;
+  box-shadow: 0 18px 50px -20px rgba(15, 23, 42, 0.45);
+}
+
+.leaflet-popup-content {
+  margin: 12px 14px;
+  line-height: 1.35;
+}
+
+.dark .leaflet-popup-content-wrapper,
+.dark .leaflet-popup-tip {
+  background: #0f172a;
+  color: #e2e8f0;
+}
+
+/* ---------- Marcador do ônibus ---------- */
+.bus-pin-wrapper {
+  background: transparent !important;
+  border: 0 !important;
+}
+
+.bus-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px 4px 6px;
+  border-radius: 999px;
+  background: var(--pin, #03a2ef);
+  color: #fff;
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 6px 16px -4px rgba(15, 23, 42, 0.55);
+  font-weight: 800;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.bus-pin::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
+}
+
+.bus-pin--selected {
+  transform: translate(-50%, -50%) scale(1.18);
+  box-shadow: 0 10px 24px -4px rgba(15, 23, 42, 0.65);
+  animation: pulse-ring 2.2s ease-out infinite;
+}
+
+.bus-pin--dimmed {
+  opacity: 0.55;
+}
+
+.bus-pin--mini {
+  width: 13px;
+  height: 13px;
+  min-width: 0;
+  padding: 0;
+  border-width: 2px;
+}
+
+.bus-pin--mini::before {
+  display: none;
+}
+
+/* ---------- Gaveta inferior ---------- */
+.sheet {
+  transition: height 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: height;
+}
+
+.sheet--dragging {
+  transition: none;
+}
+
+.sheet-handle {
+  touch-action: none;
+  cursor: grab;
+}
+
+.sheet-handle:active {
+  cursor: grabbing;
+}
+
+/* ---------- Utilidades ---------- */
+.map-fade {
+  animation: fade-in 200ms ease-out both;
+}
+
+.spin-slow {
+  animation: spin 1.2s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

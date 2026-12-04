@@ -1,16 +1,12 @@
-# Blueprint do Render (plano gratuito). Suba apontando para a pasta bus-ja.
 services:
   - type: web
     name: busja-mt
     runtime: node
     plan: free
-    buildCommand: npm install
+    region: oregon
+    buildCommand: npm ci && npm run build
     startCommand: npm start
-    healthCheckPath: /api/status
+    healthCheckPath: /healthz
     envVars:
-      - key: HOST
-        value: 0.0.0.0
-      - key: PORT
-        value: 10000
-      - key: TRUST_PROXY
-        value: "1"
+      - key: NODE_VERSION
+        value: 22.14.0
