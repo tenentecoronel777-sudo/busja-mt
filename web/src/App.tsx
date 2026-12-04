@@ -200,7 +200,7 @@ export default function App() {
     stops,
     stopsLoading: stopsQuery.isFetching,
     locating: geo.status === 'loading',
-    stopsError: stopsQuery.error instanceof Error ? stopsQuery.error.message : null,
+    stopsError: stopsQuery.error instanceof Error ? stopsQuery.error.message : geo.error,
     activeStopId: selectedStop?.id ?? null,
     onSelectStop: selectStop,
     onLocate: locate,
