@@ -305,26 +305,49 @@ function drawBus(
     context.stroke()
   }
 
-  // Anel de contraste: o mínimo para o ponto não sumir no mapa.
-  context.beginPath()
-  context.arc(0, 0, radius + Math.max(1, 1.1 * scale), 0, Math.PI * 2)
-  context.fillStyle = halo
-  context.fill()
+  context.rotate((angle * Math.PI) / 180)
 
-  context.beginPath()
-  context.arc(0, 0, radius, 0, Math.PI * 2)
-  context.fillStyle = color
-  context.fill()
-
-  // Sentido: uma ponta discreta, não um ônibus desenhado.
-  if (angle) {
-    context.rotate((angle * Math.PI) / 180)
+  if (scale < 0.95) {
+    // Zoom afastado: ponto mínimo, só com a ponta do sentido.
     context.beginPath()
-    context.moveTo(0, -radius - 3 * scale)
-    context.lineTo(-1.5 * scale, -radius + 0.2 * scale)
-    context.lineTo(1.5 * scale, -radius + 0.2 * scale)
-    context.closePath()
+    context.arc(0, 0, radius + Math.max(1, 1.1 * scale), 0, Math.PI * 2)
+    context.fillStyle = halo
+    context.fill()
+
+    context.beginPath()
+    context.arc(0, 0, radius, 0, Math.PI * 2)
     context.fillStyle = color
+    context.fill()
+
+    if (angle) {
+      context.beginPath()
+      context.moveTo(0, -radius - 3 * scale)
+      context.lineTo(-1.5 * scale, -radius + 0.2 * scale)
+      context.lineTo(1.5 * scale, -radius + 0.2 * scale)
+      context.closePath()
+      context.fillStyle = color
+      context.fill()
+    }
+  } else {
+    // Zoom próximo: um ônibus simples, sem detalhes.
+    const grow = selected ? 1.15 : highlighted ? 1.07 : 1
+    const width = 9 * scale * grow
+    const height = 14 * scale * grow
+
+    context.fillStyle = halo
+    roundRect(context, -width / 2 - 1, -height / 2 - 1, width + 2, height + 2, 3 * scale)
+    context.fill()
+
+    context.fillStyle = color
+    roundRect(context, -width / 2, -height / 2, width, height, 2.4 * scale)
+    context.fill()
+
+    // Para-brisa e janela traseira: só dois traços claros.
+    context.fillStyle = 'rgba(255,255,255,0.88)'
+    roundRect(context, -width / 2 + 1.3, -height / 2 + 1.4, width - 2.6, height * 0.16, 1)
+    context.fill()
+    context.fillStyle = 'rgba(255,255,255,0.55)'
+    roundRect(context, -width / 2 + 1.3, height / 2 - height * 0.28, width - 2.6, height * 0.12, 1)
     context.fill()
   }
 
