@@ -1,4 +1,4 @@
-import { ArrowLeft, Clock, MapPin, RefreshCw, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, Clock, MapPin, RefreshCw, Share2, Star, TriangleAlert } from 'lucide-react'
 import { formatDistance } from '../lib/format'
 import type { Arrival, Stop } from '../lib/types'
 import { EmptyState } from './EmptyState'
@@ -11,7 +11,10 @@ export function StopDetails({
   error,
   onBack,
   onSelectLine,
-  onRefresh
+  onRefresh,
+  favorite = false,
+  onFavorite,
+  onShare
 }: {
   stop: Stop
   arrivals: Arrival[]
@@ -20,6 +23,9 @@ export function StopDetails({
   onBack: () => void
   onSelectLine: (numero: string) => void
   onRefresh: () => void
+  favorite?: boolean
+  onFavorite?: () => void
+  onShare?: () => void
 }) {
   return (
     <div className="animate-slide-up">
@@ -53,6 +59,31 @@ export function StopDetails({
         >
           <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
         </button>
+        {onFavorite && (
+          <button
+            type="button"
+            onClick={onFavorite}
+            aria-label={favorite ? 'Remover das paradas favoritas' : 'Salvar parada'}
+            aria-pressed={favorite}
+            className={`grid h-8 w-8 shrink-0 place-items-center rounded-full transition ${
+              favorite
+                ? 'bg-amber-50 text-amber-500 dark:bg-amber-500/10'
+                : 'text-slate-400 hover:bg-slate-100 hover:text-amber-500 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Star size={15} className={favorite ? 'fill-amber-400' : ''} />
+          </button>
+        )}
+        {onShare && (
+          <button
+            type="button"
+            onClick={onShare}
+            aria-label="Compartilhar parada"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+          >
+            <Share2 size={15} />
+          </button>
+        )}
       </div>
 
       <div className="mt-4">

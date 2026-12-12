@@ -1,5 +1,6 @@
 import type {
   Arrival,
+  Board,
   DonationInfo,
   Line,
   RouteResult,
@@ -42,6 +43,13 @@ export const api = {
     get<RouteResult>(`/api/v1/lines/${encodeURIComponent(lineId)}/route`, signal),
   vehicles: (line = '', signal?: AbortSignal) =>
     get<Vehicle[]>(`/api/v1/vehicles${line ? `?line=${encodeURIComponent(line)}` : ''}`, signal),
+  lineVehicles: (lineId: string, signal?: AbortSignal) =>
+    get<Vehicle[]>(
+      `/api/v1/lines/${encodeURIComponent(lineId)}/vehicles`,
+      signal
+    ),
+  stop: (stopId: string, signal?: AbortSignal) =>
+    get<Stop | null>(`/api/v1/stops/${encodeURIComponent(stopId)}`, signal),
   stops: (params: StopsParams = {}, signal?: AbortSignal) => {
     const search = new URLSearchParams()
     if (params.q) search.set('q', params.q)
@@ -58,6 +66,8 @@ export const api = {
       `/api/v1/stops/${encodeURIComponent(stopId)}/arrivals?limit=${limit}`,
       signal
     ),
+  board: (stopId: string, signal?: AbortSignal) =>
+    get<Board>(`/api/v1/stops/${encodeURIComponent(stopId)}/board`, signal),
   status: (signal?: AbortSignal) => get<Status>('/api/v1/status', signal),
   donation: (signal?: AbortSignal) => get<DonationInfo>('/api/v1/donation', signal),
   version: (signal?: AbortSignal) => get<VersionInfo>('/api/v1/version', signal)

@@ -72,6 +72,14 @@ export interface Vehicle {
   proximoPonto: string | null
   foraCerca: boolean
   geradoEm: number
+  /** Atraso em minutos segundo o GPS; nulo quando não confiável. */
+  atrasoMin: number | null
+  /** Idade do último sinal do veículo, em segundos. */
+  idadeSinal: number | null
+  /** Nome da próxima parada do itinerário. */
+  proximaParada: string | null
+  /** A linha foi inferida pela geometria, não veio no GPS. */
+  rotaEstimada: boolean
 }
 
 export interface LiveFeed {
@@ -111,6 +119,7 @@ export interface Status {
   stale: boolean
   geradoEm: string | null
   veiculos: number
+  veiculosIdentificados: number
   linhas: number
   pontos: number
   trajetos: number
@@ -118,4 +127,18 @@ export interface Status {
   cidade: string
   versao: string
   ultimoErro: string | null
+}
+
+export interface BoardGroup {
+  linhaNumero: string
+  linhaNome: string | null
+  destino: string | null
+  chegadas: Arrival[]
+}
+
+export interface Board {
+  stop: Stop | null
+  grupos: BoardGroup[]
+  atualizadoEm: number
+  tempoReal: boolean
 }

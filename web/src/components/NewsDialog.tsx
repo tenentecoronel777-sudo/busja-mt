@@ -13,13 +13,14 @@ export function NewsDialog({ open, onClose }: { open: boolean; onClose: () => vo
       <div className="rounded-2xl bg-gradient-to-br from-brand-500 via-brand-600 to-sky-700 p-4 text-white shadow-soft">
         <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-white/80">
           <Sparkles size={13} />
-          atualização 1.3
+          atualização 1.3.1
         </div>
         <p className="mt-1 text-sm font-extrabold leading-snug">
-          Dados da frota MTU/Cittati e um mapa muito mais leve no celular.
+          Cada ônibus ligado ao seu trajeto, com desenho novo e detalhes ao tocar.
         </p>
         <p className="mt-1 text-[11px] leading-relaxed text-white/80">
-          Posições ao vivo, horários programados e previsão por parada em Cuiabá e Várzea Grande.
+          Linha, sentido, próxima parada e previsão calculada pela geometria em Cuiabá e Várzea
+          Grande.
         </p>
       </div>
 

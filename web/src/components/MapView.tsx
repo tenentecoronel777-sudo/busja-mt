@@ -227,6 +227,9 @@ interface BusState {
   color: string
   label: string
   highlighted: boolean
+  selected: boolean
+  moving: boolean
+  trail: Array<{ lat: number; lng: number }>
 }
 
 function roundRect(
@@ -255,53 +258,97 @@ function drawBus(
   color: string,
   halo: string,
   highlighted: boolean,
+  selected: boolean,
   label: string,
-  scale: number
+  scale: number,
+  time: number
 ) {
-  const width = 9 * scale
-  const height = 18 * scale
+  const width = 10 * scale
+  const height = 19 * scale
+  const radius = 3 * scale
+
   context.save()
   context.translate(x, y)
+
+  if (selected) {
+    const pulse = (Math.sin(time / 320) + 1) / 2
+    context.beginPath()
+    context.arc(0, 0, width * (0.95 + pulse * 0.55), 0, Math.PI * 2)
+    context.fillStyle = `${color}22`
+    context.fill()
+    context.strokeStyle = `${color}88`
+    context.lineWidth = Math.max(1, 1.6 * scale)
+    context.stroke()
+  }
+
   context.rotate((angle * Math.PI) / 180)
 
+  // Sombra leve, deslocada para dar volume.
+  context.fillStyle = 'rgba(15,23,42,0.22)'
+  roundRect(context, -width / 2 + 0.7, -height / 2 + 1.1, width, height, radius)
+  context.fill()
+
+  // Contorno claro para o ônibus não sumir no mapa.
   context.fillStyle = halo
-  roundRect(context, -width / 2 - 1.4, -height / 2 - 1.4, width + 2.8, height + 2.8, 3.4)
+  roundRect(context, -width / 2 - 1.1, -height / 2 - 1.1, width + 2.2, height + 2.2, radius + 1)
   context.fill()
 
   context.fillStyle = color
-  roundRect(context, -width / 2, -height / 2, width, height, 2.8)
+  roundRect(context, -width / 2, -height / 2, width, height, radius)
   context.fill()
 
-  context.fillStyle = 'rgba(255,255,255,0.88)'
-  roundRect(context, -width / 2 + 1.8, -height / 2 + 2, width - 3.6, height * 0.2, 1.2)
+  // Rodas.
+  context.fillStyle = 'rgba(15,23,42,0.75)'
+  roundRect(context, -width / 2 - 0.6, -height / 2 + 2.5, 1.6, height * 0.2, 0.8)
+  context.fill()
+  roundRect(context, width / 2 - 1, -height / 2 + 2.5, 1.6, height * 0.2, 0.8)
+  context.fill()
+  roundRect(context, -width / 2 - 0.6, height / 2 - 2.5 - height * 0.2, 1.6, height * 0.2, 0.8)
+  context.fill()
+  roundRect(context, width / 2 - 1, height / 2 - 2.5 - height * 0.2, 1.6, height * 0.2, 0.8)
   context.fill()
 
-  context.fillStyle = 'rgba(255,255,255,0.45)'
-  roundRect(context, -width / 2 + 2, height / 2 - height * 0.22, width - 4, height * 0.12, 1)
+  // Para-brisa (frente vem primeiro, no eixo negativo).
+  context.fillStyle = 'rgba(226,244,255,0.95)'
+  roundRect(context, -width / 2 + 1.5, -height / 2 + 1.6, width - 3, height * 0.14, 1.2)
   context.fill()
 
-  context.strokeStyle = 'rgba(255,255,255,0.45)'
-  context.lineWidth = Math.max(0.7, scale)
+  // Janelas laterais, duas fileiras.
+  context.fillStyle = 'rgba(255,255,255,0.62)'
+  const windowHeight = height * 0.13
+  roundRect(context, -width / 2 + 1.7, -height * 0.16, width - 3.4, windowHeight, 0.9)
+  context.fill()
+  roundRect(context, -width / 2 + 1.7, height * 0.05, width - 3.4, windowHeight, 0.9)
+  context.fill()
+
+  // Faixa central e faróis.
+  context.strokeStyle = 'rgba(255,255,255,0.35)'
+  context.lineWidth = Math.max(0.6, 0.7 * scale)
   context.beginPath()
-  context.moveTo(-width / 2 + 1.5, 0)
-  context.lineTo(width / 2 - 1.5, 0)
+  context.moveTo(0, -height / 2 + 1.4)
+  context.lineTo(0, height / 2 - 1.4)
   context.stroke()
 
+  context.fillStyle = 'rgba(255,238,160,0.95)'
+  context.beginPath()
+  context.arc(-width / 2 + 1.7, -height / 2 + 2.6, 0.9 * scale, 0, Math.PI * 2)
+  context.arc(width / 2 - 1.7, -height / 2 + 2.6, 0.9 * scale, 0, Math.PI * 2)
+  context.fill()
+
   if (highlighted) {
-    context.strokeStyle = color
-    context.lineWidth = 2 * scale
-    context.beginPath()
-    context.arc(0, 0, width * 0.95, 0, Math.PI * 2)
+    context.strokeStyle = '#ffffff'
+    context.lineWidth = 1.4 * scale
+    roundRect(context, -width / 2 - 0.4, -height / 2 - 0.4, width + 0.8, height + 0.8, radius + 0.4)
     context.stroke()
   }
 
   context.restore()
 
-  if (highlighted && label) {
+  if ((selected || highlighted) && label) {
     const fontSize = Math.round(10 * scale)
     context.font = `800 ${fontSize}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`
     const textWidth = context.measureText(label).width
-    const boxWidth = textWidth + 8
+    const boxWidth = textWidth + 9
     const boxHeight = fontSize + 5
     const boxY = y + height / 2 + 4
     context.fillStyle = color
@@ -314,10 +361,34 @@ function drawBus(
   }
 }
 
+function drawTrail(
+  context: CanvasRenderingContext2D,
+  points: Array<{ x: number; y: number }>,
+  color: string,
+  scale: number
+) {
+  if (points.length < 2) return
+  context.save()
+  context.strokeStyle = color
+  context.lineCap = 'round'
+  context.lineJoin = 'round'
+  for (let index = 1; index < points.length; index += 1) {
+    const alpha = (index / points.length) * 0.34
+    context.globalAlpha = alpha
+    context.lineWidth = Math.max(1, (1 + index * 0.22) * scale)
+    context.beginPath()
+    context.moveTo(points[index - 1].x, points[index - 1].y)
+    context.lineTo(points[index].x, points[index].y)
+    context.stroke()
+  }
+  context.restore()
+}
+
 const BusCanvas = memo(function BusCanvas({
   vehicles,
   selectedLineId,
   selectedLineNumero,
+  selectedVehicleId,
   lite,
   dark,
   onSelectVehicle
@@ -325,6 +396,7 @@ const BusCanvas = memo(function BusCanvas({
   vehicles: Vehicle[]
   selectedLineId: string | null
   selectedLineNumero: string | null
+  selectedVehicleId: string | null
   lite: boolean
   dark: boolean
   onSelectVehicle: (vehicle: Vehicle) => void
@@ -337,10 +409,10 @@ const BusCanvas = memo(function BusCanvas({
   const animationFrame = useRef(0)
   const drawFrame = useRef(0)
   const drawRef = useRef<() => void>(() => {})
-  const propsRef = useRef({ lite, dark, selectedLineId, selectedLineNumero })
+  const propsRef = useRef({ lite, dark, selectedLineId, selectedLineNumero, selectedVehicleId })
   const onSelectRef = useRef(onSelectVehicle)
 
-  propsRef.current = { lite, dark, selectedLineId, selectedLineNumero }
+  propsRef.current = { lite, dark, selectedLineId, selectedLineNumero, selectedVehicleId }
   onSelectRef.current = onSelectVehicle
   vehiclesById.current = new Map(vehicles.map((vehicle) => [vehicle.id, vehicle]))
 
@@ -349,7 +421,8 @@ const BusCanvas = memo(function BusCanvas({
       selectedLineId &&
         (vehicle.linhaId === selectedLineId || vehicle.linhaNumero === selectedLineNumero)
     ) ||
-    Boolean(selectedLineNumero && vehicle.linhaNumero === selectedLineNumero)
+    Boolean(selectedLineNumero && vehicle.linhaNumero === selectedLineNumero) ||
+    vehicle.id === selectedVehicleId
 
   useEffect(() => {
     const canvas = document.createElement('canvas')
@@ -382,6 +455,7 @@ const BusCanvas = memo(function BusCanvas({
       const center = map.getCenter()
       const max = low ? 90 : 220
       const halo = darkMode ? '#0f172a' : '#ffffff'
+      const time = performance.now()
 
       context.setTransform(ratio, 0, 0, ratio, 0, 0)
       context.clearRect(0, 0, size.x, size.y)
@@ -400,10 +474,38 @@ const BusCanvas = memo(function BusCanvas({
       const roomForRest = Math.max(0, max - highlighted.length)
       const visible = [...rest.slice(0, roomForRest), ...highlighted.slice(0, max)]
 
+      // Rastro atrás dos ônibus, só quando há movimento e o aparelho aguenta.
+      if (!low) {
+        for (const [, bus] of visible) {
+          if (bus.trail.length < 2) continue
+          drawTrail(
+            context,
+            bus.trail.map((point) => {
+              const projected = map.latLngToContainerPoint([point.lat, point.lng])
+              return { x: projected.x, y: projected.y }
+            }),
+            bus.color,
+            scale
+          )
+        }
+      }
+
       hitAreas.current.clear()
       for (const [id, bus] of visible) {
         const point = map.latLngToContainerPoint([bus.lat, bus.lng])
-        drawBus(context, point.x, point.y, bus.angle, bus.color, halo, bus.highlighted, bus.label, scale)
+        drawBus(
+          context,
+          point.x,
+          point.y,
+          bus.angle,
+          bus.color,
+          halo,
+          bus.highlighted,
+          bus.selected,
+          bus.label,
+          scale,
+          time
+        )
         hitAreas.current.set(id, { x: point.x, y: point.y })
       }
     }
@@ -468,8 +570,12 @@ const BusCanvas = memo(function BusCanvas({
     for (const vehicle of vehicles) {
       seen.add(vehicle.id)
       const highlighted = matchesSelection(vehicle)
+      const selected = vehicle.id === selectedVehicleId
+      const moving = (vehicle.velocidade || 0) > 1
       const previous = buses.current.get(vehicle.id)
       if (previous) {
+        previous.trail.push({ lat: previous.lat, lng: previous.lng })
+        if (previous.trail.length > (lite ? 4 : 9)) previous.trail.shift()
         previous.fromLat = previous.lat
         previous.fromLng = previous.lng
         previous.targetLat = vehicle.lat
@@ -481,6 +587,8 @@ const BusCanvas = memo(function BusCanvas({
         previous.color = lineColor(vehicle.linhaNumero || vehicle.linhaId || 'bus')
         previous.label = vehicle.linhaNumero || ''
         previous.highlighted = highlighted
+        previous.selected = selected
+        previous.moving = moving
       } else {
         buses.current.set(vehicle.id, {
           lat: vehicle.lat,
@@ -495,37 +603,46 @@ const BusCanvas = memo(function BusCanvas({
           targetAngle: vehicle.angulo ?? 0,
           color: lineColor(vehicle.linhaNumero || vehicle.linhaId || 'bus'),
           label: vehicle.linhaNumero || '',
-          highlighted
+          highlighted,
+          selected,
+          moving,
+          trail: []
         })
       }
     }
     for (const id of [...buses.current.keys()]) if (!seen.has(id)) buses.current.delete(id)
 
-    if (animationFrame.current) return
+    if (animationFrame.current) {
+      drawRef.current()
+      return
+    }
     const tick = (time: number) => {
       let active = false
       for (const bus of buses.current.values()) {
-        if (!bus.startedAt) continue
-        const progress = Math.min(1, (time - bus.startedAt) / duration)
-        const eased = 1 - (1 - progress) ** 3
-        bus.lat = bus.fromLat + (bus.targetLat - bus.fromLat) * eased
-        bus.lng = bus.fromLng + (bus.targetLng - bus.fromLng) * eased
-        const delta = ((bus.targetAngle - bus.fromAngle + 540) % 360) - 180
-        bus.angle = (bus.fromAngle + delta * eased + 360) % 360
-        if (progress >= 1) {
-          bus.startedAt = 0
-          bus.lat = bus.targetLat
-          bus.lng = bus.targetLng
-          bus.angle = bus.targetAngle
-        } else {
-          active = true
+        if (bus.startedAt) {
+          const progress = Math.min(1, (time - bus.startedAt) / duration)
+          const eased = 1 - (1 - progress) ** 3
+          bus.lat = bus.fromLat + (bus.targetLat - bus.fromLat) * eased
+          bus.lng = bus.fromLng + (bus.targetLng - bus.fromLng) * eased
+          const delta = ((bus.targetAngle - bus.fromAngle + 540) % 360) - 180
+          bus.angle = (bus.fromAngle + delta * eased + 360) % 360
+          if (progress >= 1) {
+            bus.startedAt = 0
+            bus.lat = bus.targetLat
+            bus.lng = bus.targetLng
+            bus.angle = bus.targetAngle
+          } else {
+            active = true
+          }
         }
+        // O pulso do ônibus selecionado precisa de quadros contínuos.
+        if (bus.selected && !propsRef.current.lite) active = true
       }
       if (canvasRef.current) drawRef.current()
       animationFrame.current = active ? requestAnimationFrame(tick) : 0
     }
     animationFrame.current = requestAnimationFrame(tick)
-  }, [vehicles, lite, selectedLineId, selectedLineNumero])
+  }, [vehicles, lite, selectedLineId, selectedLineNumero, selectedVehicleId])
 
   return null
 })
@@ -535,6 +652,7 @@ export interface MapViewProps {
   route: RouteResult | null
   selectedLineId: string | null
   selectedLineNumero: string | null
+  selectedVehicleId: string | null
   stops: Stop[]
   selectedStop: Stop | null
   focusDirectionIndex: number | null
@@ -552,6 +670,7 @@ export const MapView = memo(function MapView({
   route,
   selectedLineId,
   selectedLineNumero,
+  selectedVehicleId,
   stops,
   selectedStop,
   focusDirectionIndex,
@@ -596,6 +715,7 @@ export const MapView = memo(function MapView({
         vehicles={vehicles}
         selectedLineId={selectedLineId}
         selectedLineNumero={selectedLineNumero}
+        selectedVehicleId={selectedVehicleId}
         lite={lite}
         dark={dark}
         onSelectVehicle={onSelectVehicle}

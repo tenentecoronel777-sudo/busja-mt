@@ -80,6 +80,12 @@ export function createApp(options: AppOptions = {}) {
     })
   )
 
+  app.use('/api', (_request, response, next) => {
+    // Revalida com ETag: o celular fraco baixa de novo só o que mudou.
+    response.setHeader('Cache-Control', 'no-cache')
+    next()
+  })
+
   app.get('/healthz', (_request, response) => {
     response.json({ ok: true, version })
   })
@@ -130,6 +136,13 @@ export function createApp(options: AppOptions = {}) {
   )
 
   app.get(
+    '/api/v1/lines/:id/vehicles',
+    wrap(async (request, response) => {
+      response.json(await service.getLineVehicles(String(request.params.id)))
+    })
+  )
+
+  app.get(
     '/api/v1/vehicles',
     wrap(async (request, response) => {
       response.json(
@@ -156,10 +169,29 @@ export function createApp(options: AppOptions = {}) {
   )
 
   app.get(
+    '/api/v1/stops/:id',
+    wrap(async (request, response) => {
+      const stop = await service.getStop(String(request.params.id))
+      if (!stop) {
+        response.status(404).json({ error: 'Ponto não encontrado' })
+        return
+      }
+      response.json(stop)
+    })
+  )
+
+  app.get(
     '/api/v1/stops/:id/arrivals',
     wrap(async (request, response) => {
       const limit = number(request.query.limit ?? request.query.limite) ?? 6
       response.json(await service.getArrivals(String(request.params.id), limit))
+    })
+  )
+
+  app.get(
+    '/api/v1/stops/:id/board',
+    wrap(async (request, response) => {
+      response.json(await service.getBoard(String(request.params.id)))
     })
   )
 

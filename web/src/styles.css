@@ -282,6 +282,14 @@
   transform: scale(0.97);
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .map-fade {
   animation: fade-in 200ms ease-out both;
 }

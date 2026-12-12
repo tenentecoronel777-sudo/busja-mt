@@ -68,6 +68,7 @@ export interface UpstreamVehicle {
   patternId: number | null
   nextStop: string | null
   delay: number | null
+  age: number | null
   empresa: { id: string; nome: string; cor: string | null; logo: string | null } | null
   route: UpstreamRoute | null
 }
@@ -226,6 +227,7 @@ function normalizeVehicle(value: unknown): UpstreamVehicle | null {
     patternId: asNumber(item.patternId),
     nextStop: item.nextStop ? asString(item.nextStop) : null,
     delay: asNumber(item.delay),
+    age: asNumber(item.age),
     empresa: empresa.id
       ? {
           id: asString(empresa.id),

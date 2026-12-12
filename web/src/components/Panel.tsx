@@ -1,4 +1,5 @@
-import { BusFront, Heart, Info, MapPin, SearchX, TriangleAlert } from 'lucide-react'
+import { BusFront, Heart, Info, MapPin, SearchX, Star, TriangleAlert } from 'lucide-react'
+import type { FavoriteLine, FavoriteStop } from '../lib/favorites'
 import { formatAge } from '../lib/format'
 import type { Arrival, Line, RouteResult, Status, Stop, Vehicle } from '../lib/types'
 import { EmptyState } from './EmptyState'
@@ -45,6 +46,14 @@ export interface PanelProps {
   onClearStop: () => void
   onSelectLineNumber: (numero: string) => void
   onRefreshArrivals: () => void
+  favoriteLines: FavoriteLine[]
+  favoriteStops: FavoriteStop[]
+  isFavoriteLine: (id: string) => boolean
+  isFavoriteStop: (id: string) => boolean
+  onFavoriteLine: (line: Line) => void
+  onFavoriteStop: (stop: Stop) => void
+  onShareLine: (line: Line) => void
+  onShareStop: (stop: Stop) => void
   status: Status | undefined
   offline: boolean
   now: number
@@ -104,6 +113,14 @@ export function Panel(props: PanelProps) {
     onClearStop,
     onSelectLineNumber,
     onRefreshArrivals,
+    favoriteLines,
+    favoriteStops,
+    isFavoriteLine,
+    isFavoriteStop,
+    onFavoriteLine,
+    onFavoriteStop,
+    onShareLine,
+    onShareStop,
     status,
     offline,
     now,
@@ -198,6 +215,54 @@ export function Panel(props: PanelProps) {
           <NewsBanner onOpen={onOpenNews} />
         )}
 
+        {!selectedStop && !selectedLine && (favoriteLines.length > 0 || favoriteStops.length > 0) && (
+          <div className="mb-2 mt-1 animate-fade-in">
+            <p className="flex items-center gap-1 px-1 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              <Star size={10} className="fill-amber-400 text-amber-400" />
+              Favoritos
+            </p>
+            <div className="no-scrollbar -mx-0.5 flex gap-1.5 overflow-x-auto px-0.5 pb-1">
+              {favoriteLines.map((line) => (
+                <button
+                  key={`fav-line-${line.id}`}
+                  type="button"
+                  onClick={() => onSelectLine(line)}
+                  className="press inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pl-1 pr-2.5 dark:border-slate-700 dark:bg-slate-800/70"
+                >
+                  <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                    {line.numero}
+                  </span>
+                  <span className="max-w-[8rem] truncate text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                    {line.nome}
+                  </span>
+                </button>
+              ))}
+              {favoriteStops.map((stop) => (
+                <button
+                  key={`fav-stop-${stop.id}`}
+                  type="button"
+                  onClick={() =>
+                    onSelectStop({
+                      id: stop.id,
+                      nome: stop.nome,
+                      endereco: null,
+                      lat: null,
+                      lng: null,
+                      cidade: null
+                    })
+                  }
+                  className="press inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-800/70"
+                >
+                  <MapPin size={11} className="text-brand-500" />
+                  <span className="max-w-[9rem] truncate text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                    {stop.nome}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {(offline || status?.stale) && (
           <div className="mb-2 mt-1 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-medium leading-snug text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
             <TriangleAlert size={14} className="mt-0.5 shrink-0" />
@@ -218,6 +283,9 @@ export function Panel(props: PanelProps) {
             onBack={onClearStop}
             onSelectLine={onSelectLineNumber}
             onRefresh={onRefreshArrivals}
+            favorite={isFavoriteStop(selectedStop.id)}
+            onFavorite={() => onFavoriteStop(selectedStop)}
+            onShare={() => onShareStop(selectedStop)}
           />
         ) : selectedLine ? (
           <LineDetails
@@ -227,6 +295,9 @@ export function Panel(props: PanelProps) {
             vehicles={vehicles}
             onBack={onClearLine}
             onFocusDirection={onFocusDirection}
+            favorite={isFavoriteLine(selectedLine.id)}
+            onFavorite={() => onFavoriteLine(selectedLine)}
+            onShare={() => onShareLine(selectedLine)}
           />
         ) : tab === 'lines' ? (
           <div className="animate-slide-up">

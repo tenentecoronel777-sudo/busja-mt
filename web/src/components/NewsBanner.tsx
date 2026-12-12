@@ -1,7 +1,7 @@
 import { ChevronRight, Sparkles, X } from 'lucide-react'
 import { useState } from 'react'
 
-const DISMISS_KEY = 'busja.news.dismissed.1.3'
+const DISMISS_KEY = 'busja.news.dismissed.1.3.1'
 
 export function NewsBanner({ onOpen }: { onOpen: () => void }) {
   const [hidden, setHidden] = useState(() => {
@@ -31,10 +31,10 @@ export function NewsBanner({ onOpen }: { onOpen: () => void }) {
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-extrabold text-slate-800 dark:text-slate-100">
-            Novidades da versão 1.3
+            Novidades da versão 1.3.1
           </p>
           <p className="mt-0.5 text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">
-            Dados MTU/Cittati, mapa mais leve e modo econômico no celular.
+            Mais ônibus identificados, desenho novo no mapa e favoritos.
           </p>
           <button
             type="button"

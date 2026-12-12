@@ -232,7 +232,7 @@ describe('service', () => {
       linhas: 2,
       pontos: 2,
       trajetos: 2,
-      versao: '1.3.0'
+      versao: '1.3.1'
     })
   })
 

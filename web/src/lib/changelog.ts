@@ -7,6 +7,19 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.1',
+    date: '12/12/2026',
+    title: 'Mais ônibus identificados e mapa com vida',
+    items: [
+      'Todo veículo agora é casado com o trajeto: linha, sentido, próxima parada e posição no itinerário.',
+      'Previsão de chegada calculada também pela geometria, quando o feed oficial não cobre a parada.',
+      'Ônibus desenhado com rodas, janelas e faróis, com rastro de movimento e pulso no selecionado.',
+      'Toque no ônibus para ver velocidade, atraso, idade do sinal e próxima parada.',
+      'Favoritos de linhas e paradas, links compartilháveis e “Perto de mim” melhorado.',
+      'Itinerário com extensão em km e duração média por sentido.'
+    ]
+  },
+  {
     version: '1.3.0',
     date: '12/12/2026',
     title: 'Nova fonte de dados e mapa mais leve',

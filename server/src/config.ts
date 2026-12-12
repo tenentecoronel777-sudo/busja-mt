@@ -6,9 +6,10 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 export const config = {
   port: Number(process.env.PORT || 4173),
   host: process.env.HOST || '0.0.0.0',
-  version: process.env.APP_VERSION || '1.3.0',
+  version: process.env.APP_VERSION || '1.3.1',
   upstreamUrl: process.env.UPSTREAM_URL || 'https://mapamtu.hopto.org/api',
   networkTtlMs: 30 * 60 * 1000,
+  shapeTtlMs: 30 * 60 * 1000,
   liveTtlMs: 10 * 1000,
   stopsTtlMs: 10 * 60 * 1000,
   arrivalsTtlMs: 15 * 1000,

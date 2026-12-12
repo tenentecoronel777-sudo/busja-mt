@@ -1,9 +1,12 @@
 import { config } from './config.js'
 import { getDonationInfo, type DonationInfo } from './donation.js'
 import { formatEta } from './eta.js'
+import { createShapeIndex, metersBetween, type ShapeIndex } from './shapes.js'
 import { createUpstream, fetchJson, type Upstream, type UpstreamStop } from './upstream.js'
 import type {
   Arrival,
+  Board,
+  BoardGroup,
   Line,
   RouteDirection,
   Status,
@@ -16,6 +19,8 @@ export interface ServiceOptions {
   fetchJson?: typeof fetchJson
   cfg?: typeof config
   now?: () => number
+  /** `null` desliga o casamento geométrico (usado nos testes). */
+  shapes?: ShapeIndex | null
 }
 
 export interface VehiclesQuery {
@@ -98,6 +103,36 @@ export function createService(options: ServiceOptions = {}) {
   const upstream =
     options.upstream ??
     createUpstream({ fetchJson: options.fetchJson, cfg, now })
+  const shapes =
+    options.shapes === undefined
+      ? createShapeIndex({
+          upstream,
+          cfg,
+          now,
+          onError: (message) => console.warn('[busja] índice de trajetos:', message)
+        })
+      : options.shapes
+
+  /** Velocidade usada no ETA: a do GPS, com piso e teto plausíveis. */
+  const speedKmh = (speed: number | null): number => {
+    const value = Number(speed)
+    if (!Number.isFinite(value) || value <= 0) return 18
+    return Math.min(70, Math.max(8, value))
+  }
+
+  const identify = (vehicle: {
+    lat: number
+    lon: number
+    bearing: number | null
+    routeId: string | null
+    patternId: number | null
+    dir: number | null
+  }) =>
+    shapes?.match(vehicle.lat, vehicle.lon, vehicle.bearing, {
+      routeId: vehicle.routeId,
+      patternId: vehicle.patternId,
+      dir: vehicle.dir
+    }) ?? null
 
   async function getLines(query = ''): Promise<Line[]> {
     const [routes, live] = await Promise.all([upstream.routes(), upstream.vehicles()])
@@ -144,14 +179,24 @@ export function createService(options: ServiceOptions = {}) {
             pattern.shape.length > 1
               ? pattern.shape
               : stops.map((stop) => [stop.lat, stop.lon] as [number, number])
+          let length = 0
+          for (let index = 1; index < path.length; index += 1) {
+            length += metersBetween(
+              path[index - 1][0],
+              path[index - 1][1],
+              path[index][0],
+              path[index][1]
+            )
+          }
           return {
             id: `${detail.data.id}-${pattern.id}`,
             sentido: pattern.dir === 0 ? 'ida' : 'volta',
             headsign: pattern.headsign || null,
             agency: detail.data.empresa?.nome ?? null,
             cidade: detectCidade(stops[0]?.name ?? ''),
-            km: null,
-            min: null,
+            km: length > 0 ? length / 1000 : null,
+            // 20 km/h é a média realista de linha urbana em Cuiabá.
+            min: length > 0 ? length / (20_000 / 60) : null,
             path,
             stops: stops.map((stop) => ({
               id: stop.id,
@@ -172,13 +217,19 @@ export function createService(options: ServiceOptions = {}) {
     const lineFilter = fold(line)
     const query = fold(q)
     const generatedAt = live.data.updatedAt ? Date.parse(live.data.updatedAt) : now()
+    const matches = new Map(
+      live.data.vehicles.map((vehicle) => [vehicle.id, identify(vehicle)] as const)
+    )
 
     return live.data.vehicles
       .filter((vehicle) => {
+        const match = matches.get(vehicle.id)
         if (lineFilter) {
           const matchesLine =
             fold(vehicle.routeId ?? '') === lineFilter ||
+            fold(match?.pattern.routeId ?? '') === lineFilter ||
             fold(vehicle.route?.short ?? '') === lineFilter ||
+            fold(match?.pattern.short ?? '') === lineFilter ||
             fold(vehicle.route?.long ?? '') === lineFilter
           if (!matchesLine) return false
         }
@@ -186,41 +237,65 @@ export function createService(options: ServiceOptions = {}) {
           const haystack = fold(
             `${vehicle.route?.short ?? ''} ${vehicle.route?.long ?? ''} ${vehicle.label} ${
               vehicle.empresa?.nome ?? ''
-            } ${vehicle.headsign ?? ''} ${vehicle.nextStop ?? ''}`
+            } ${vehicle.headsign ?? ''} ${vehicle.nextStop ?? ''} ${match?.pattern.short ?? ''} ${
+              match?.pattern.long ?? ''
+            }`
           )
           if (!haystack.includes(query)) return false
         }
         return true
       })
       .slice(0, cfg.maxVehicles)
-      .map((vehicle) => ({
-        id: vehicle.id,
-        prefixo: vehicle.label,
-        placa: null,
-        empresa: vehicle.empresa?.nome ?? null,
-        lat: vehicle.lat,
-        lng: vehicle.lon,
-        angulo: vehicle.bearing ?? 0,
-        velocidade: vehicle.speed ?? 0,
-        online: true,
-        sinalGPS: 1,
-        ignicao: 1,
-        estadoViagem: null,
-        transmitidoEm: vehicle.ts === null ? null : vehicle.ts * 1000,
-        linhaId: vehicle.routeId,
-        linhaNumero: vehicle.route?.short ?? '',
-        linhaNome: vehicle.route?.long ?? null,
-        trajetoId: vehicle.patternId === null ? null : String(vehicle.patternId),
-        sentido: vehicle.headsign,
-        percentual: null,
-        destino: vehicle.headsign,
-        origem: null,
-        previsaoChegada: null,
-        previsoes: {},
-        proximoPonto: vehicle.nextStop,
-        foraCerca: false,
-        geradoEm: Number.isFinite(generatedAt) ? generatedAt : now()
-      }))
+      .map((vehicle) => {
+        const match = matches.get(vehicle.id) ?? null
+        const pattern = match?.pattern ?? null
+        const next = match && pattern ? shapes?.nextStop(pattern, match.progress) ?? null : null
+        const delay = vehicle.delay
+        return {
+          id: vehicle.id,
+          prefixo: vehicle.label,
+          placa: null,
+          empresa: vehicle.empresa?.nome ?? null,
+          lat: vehicle.lat,
+          lng: vehicle.lon,
+          angulo: vehicle.bearing ?? 0,
+          velocidade: vehicle.speed ?? 0,
+          online: true,
+          sinalGPS: 1,
+          ignicao: 1,
+          estadoViagem: null,
+          transmitidoEm: vehicle.ts === null ? null : vehicle.ts * 1000,
+          linhaId: vehicle.routeId ?? pattern?.routeId ?? null,
+          linhaNumero: vehicle.route?.short ?? pattern?.short ?? '',
+          linhaNome: vehicle.route?.long ?? pattern?.long ?? null,
+          trajetoId:
+            vehicle.patternId !== null
+              ? String(vehicle.patternId)
+              : pattern
+                ? String(pattern.patternId)
+                : null,
+          sentido:
+            vehicle.headsign ?? (pattern ? (pattern.dir === 0 ? 'ida' : 'volta') : null),
+          percentual:
+            match && pattern && pattern.length > 0
+              ? Math.max(0, Math.min(100, (match.progress / pattern.length) * 100))
+              : null,
+          destino: vehicle.headsign ?? pattern?.headsign ?? null,
+          origem: null,
+          previsaoChegada: null,
+          previsoes: {},
+          proximoPonto: vehicle.nextStop ?? next?.nome ?? null,
+          foraCerca: false,
+          geradoEm: Number.isFinite(generatedAt) ? generatedAt : now(),
+          atrasoMin:
+            delay !== null && Number.isFinite(delay) && Math.abs(delay) <= 1_800
+              ? Math.round(delay / 60)
+              : null,
+          idadeSinal: vehicle.age,
+          proximaParada: vehicle.nextStop ?? next?.nome ?? null,
+          rotaEstimada: !vehicle.routeId && Boolean(pattern)
+        }
+      })
   }
 
   async function getStops({
@@ -270,7 +345,7 @@ export function createService(options: ServiceOptions = {}) {
   }
 
   async function getArrivals(stopId: string, limit = 6): Promise<Arrival[]> {
-    const feed = await upstream.arrivals(stopId)
+    const [feed, live] = await Promise.all([upstream.arrivals(stopId), upstream.vehicles()])
     const arrivals: Arrival[] = []
     for (const group of feed.data.arrivals) {
       for (const item of group.next) {
@@ -291,8 +366,69 @@ export function createService(options: ServiceOptions = {}) {
         })
       }
     }
+
+    // Completa as lacunas com os veículos casados pela geometria. Vale quando
+    // o feed de chegadas não cobre o ponto ou está sem tempo real.
+    const seen = new Set(arrivals.map((arrival) => `${arrival.linhaNumero}|${arrival.prefixo}`))
+    for (const vehicle of live.data.vehicles) {
+      const match = identify(vehicle)
+      if (!match) continue
+      const stop = match.pattern.stops.find((candidate) => candidate.id === stopId)
+      if (!stop) continue
+      const remaining = stop.dist - match.progress
+      if (remaining < 20 || remaining > 25_000) continue
+      const key = `${match.pattern.short}|${vehicle.label}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      const etaMs = (remaining / (speedKmh(vehicle.speed) / 3.6)) * 1000
+      const fresh = (vehicle.age ?? 999) < 240 && match.distance < 80
+      arrivals.push({
+        id: `${vehicle.id}-${stopId}`,
+        prefixo: vehicle.label,
+        linhaNumero: match.pattern.short,
+        linhaNome: match.pattern.long,
+        destino: vehicle.headsign ?? match.pattern.headsign,
+        trajetoId: String(match.pattern.patternId),
+        sentido: match.pattern.dir === 0 ? 'ida' : 'volta',
+        empresa: vehicle.empresa?.nome ?? null,
+        etaMs,
+        etaTexto: formatEta(etaMs),
+        origem: 'estimativa',
+        confiavel: fresh
+      })
+    }
+
     arrivals.sort((a, b) => a.etaMs - b.etaMs)
     return arrivals.slice(0, Math.max(1, Math.min(20, limit)))
+  }
+
+  async function getBoard(stopId: string): Promise<Board> {
+    const [stop, arrivals, live] = await Promise.all([
+      getStop(stopId),
+      getArrivals(stopId, 18),
+      upstream.vehicles()
+    ])
+    const groups = new Map<string, BoardGroup>()
+    for (const arrival of arrivals) {
+      const key = arrival.linhaNumero
+      let group = groups.get(key)
+      if (!group) {
+        group = {
+          linhaNumero: arrival.linhaNumero,
+          linhaNome: arrival.linhaNome,
+          destino: arrival.destino,
+          chegadas: []
+        }
+        groups.set(key, group)
+      }
+      if (group.chegadas.length < 3) group.chegadas.push(arrival)
+    }
+    return {
+      stop,
+      grupos: [...groups.values()],
+      atualizadoEm: live.at || Date.now(),
+      tempoReal: arrivals.some((arrival) => arrival.origem === 'telemetria')
+    }
   }
 
   async function getAlerts({ stops = [], lines = [], minutes = 5 }: AlertsQuery = {}) {
@@ -346,6 +482,9 @@ export function createService(options: ServiceOptions = {}) {
       stale: live.stale || routes.stale,
       geradoEm: live.data.updatedAt ?? feedStatus.data.realtime.updatedAt,
       veiculos: live.data.vehicles.length,
+      veiculosIdentificados: live.data.vehicles.filter(
+        (vehicle) => Boolean(vehicle.routeId) || Boolean(identify(vehicle))
+      ).length,
       linhas: routes.data.length,
       pontos: feedStatus.data.gtfs?.stops ?? 0,
       trajetos: feedStatus.data.gtfs?.trips ?? 0,
@@ -358,6 +497,12 @@ export function createService(options: ServiceOptions = {}) {
 
   function getDonation(): DonationInfo {
     return getDonationInfo()
+  }
+
+  async function getLineVehicles(reference: string): Promise<Vehicle[]> {
+    const line = await findLine(reference)
+    if (!line) return []
+    return getVehicles({ line: line.id })
   }
 
   function getVersion() {
@@ -375,9 +520,11 @@ export function createService(options: ServiceOptions = {}) {
     findLine,
     getRoute,
     getVehicles,
+    getLineVehicles,
     getStops,
     getStop,
     getArrivals,
+    getBoard,
     getAlerts,
     getStatus,
     getDonation,

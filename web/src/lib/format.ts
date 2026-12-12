@@ -33,3 +33,22 @@ export function formatKm(km: number | null | undefined): string {
   if (km === null || km === undefined || !Number.isFinite(Number(km))) return '—'
   return `${Number(km).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km`
 }
+
+export function formatSecondsAgo(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined || !Number.isFinite(Number(seconds))) return '—'
+  const value = Math.max(0, Math.round(Number(seconds)))
+  if (value < 20) return 'agora'
+  if (value < 60) return `há ${value} s`
+  const minutes = Math.round(value / 60)
+  if (minutes < 60) return `há ${minutes} min`
+  const hours = Math.round(minutes / 60)
+  return `há ${hours} h`
+}
+
+export function formatDelay(minutes: number | null | undefined): string {
+  if (minutes === null || minutes === undefined || !Number.isFinite(Number(minutes))) return '—'
+  const value = Math.round(Number(minutes))
+  if (Math.abs(value) < 1) return 'no horário'
+  if (value > 0) return `${value} min atrasado`
+  return `${Math.abs(value)} min adiantado`
+}

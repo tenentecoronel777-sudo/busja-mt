@@ -1,8 +1,10 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BottomSheet, sheetFraction, type SheetSnap } from './components/BottomSheet'
 import { Panel, type PanelProps, type PanelTab } from './components/Panel'
+import { VehicleDialog } from './components/VehicleDialog'
 import { useDebounced } from './hooks/useDebounced'
+import { useFavorites } from './hooks/useFavorites'
 import { useGeolocation } from './hooks/useGeolocation'
 import { useLowEnd } from './hooks/useLowEnd'
 import { useMediaQuery } from './hooks/useMediaQuery'
@@ -48,11 +50,13 @@ export default function App() {
   const [tab, setTab] = useState<PanelTab>('lines')
   const [selectedLine, setSelectedLine] = useState<Line | null>(null)
   const [selectedStop, setSelectedStop] = useState<Stop | null>(null)
+  const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null)
   const [focusDirectionIndex, setFocusDirectionIndex] = useState<number | null>(null)
   const [sheetSnap, setSheetSnap] = useState<SheetSnap>(0)
   const [aboutOpen, setAboutOpen] = useState(false)
   const [donationOpen, setDonationOpen] = useState(false)
   const [newsOpen, setNewsOpen] = useState(false)
+  const [toast, setToast] = useState<string | null>(null)
 
   const lite = useLowEnd()
   const debouncedQuery = useDebounced(query, lite ? 420 : 260)
@@ -60,6 +64,7 @@ export default function App() {
   const theme = useTheme()
   const geo = useGeolocation()
   const now = useNow(30_000)
+  const favorites = useFavorites()
 
   const linesQuery = useQuery({
     queryKey: ['lines', debouncedQuery],
@@ -80,6 +85,13 @@ export default function App() {
     queryFn: ({ signal }) => api.route(lineId, signal),
     enabled: lineId.length > 0,
     staleTime: 5 * 60_000
+  })
+
+  const lineVehiclesQuery = useQuery({
+    queryKey: ['lineVehicles', lineId],
+    queryFn: ({ signal }) => api.lineVehicles(lineId, signal),
+    enabled: lineId.length > 0,
+    refetchInterval: lite ? 20_000 : 10_000
   })
 
   const stopId = selectedStop?.id ?? ''
@@ -114,7 +126,14 @@ export default function App() {
     refetchInterval: lite ? 60_000 : 20_000
   })
 
-  const vehicles = useMemo(() => vehiclesQuery.data ?? [], [vehiclesQuery.data])
+  const vehicles = useMemo(() => {
+    const base = vehiclesQuery.data ?? []
+    const extra = lineVehiclesQuery.data ?? []
+    if (!extra.length) return base
+    const seen = new Set(base.map((vehicle) => vehicle.id))
+    const merged = extra.filter((vehicle) => !seen.has(vehicle.id))
+    return merged.length ? [...base, ...merged] : base
+  }, [vehiclesQuery.data, lineVehiclesQuery.data])
   const stops = useMemo(() => stopsQuery.data ?? [], [stopsQuery.data])
   const lines = useMemo(() => linesQuery.data ?? [], [linesQuery.data])
 
@@ -133,8 +152,13 @@ export default function App() {
     [isDesktop]
   )
 
-  const selectVehicle = useCallback(
+  const selectVehicle = useCallback((vehicle: Vehicle) => {
+    setSelectedVehicle(vehicle)
+  }, [])
+
+  const openLineFromVehicle = useCallback(
     (vehicle: Vehicle) => {
+      setSelectedVehicle(null)
       selectLine({
         id: vehicle.linhaId ?? vehicle.linhaNumero,
         numero: vehicle.linhaNumero,
@@ -201,6 +225,103 @@ export default function App() {
     [isDesktop]
   )
 
+  const notify = useCallback((message: string) => {
+    setToast(message)
+    window.setTimeout(() => setToast(null), 2_600)
+  }, [])
+
+  const share = useCallback(
+    async (params: { line?: string; stop?: string }, text: string) => {
+      const url = new URL(window.location.origin + window.location.pathname)
+      if (params.line) url.searchParams.set('linha', params.line)
+      if (params.stop) url.searchParams.set('ponto', params.stop)
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: 'BusJá', text, url: url.toString() })
+          return
+        }
+        await navigator.clipboard.writeText(`${text} ${url.toString()}`)
+        notify('Link copiado')
+      } catch {
+        // Compartilhamento cancelado pelo usuário.
+      }
+    },
+    [notify]
+  )
+
+  const shareVehicle = useCallback(
+    (vehicle: Vehicle) => {
+      void share(
+        { line: vehicle.linhaNumero },
+        `Ônibus ${vehicle.prefixo} da linha ${vehicle.linhaNumero}`
+      )
+    },
+    [share]
+  )
+
+  const shareLine = useCallback(
+    (line: Line) => {
+      void share({ line: line.numero }, `Linha ${line.numero} — ${line.nome}`)
+    },
+    [share]
+  )
+
+  const shareStop = useCallback(
+    (stop: Stop) => {
+      void share({ stop: stop.id }, `Parada ${stop.nome}`)
+    },
+    [share]
+  )
+
+  // Link compartilhado: /?linha=301 ou /?ponto=532282968
+  const initialParams = useRef<URLSearchParams | null>(null)
+  if (initialParams.current === null) {
+    initialParams.current = new URLSearchParams(window.location.search)
+  }
+  const linkHandled = useRef(
+    !initialParams.current.get('linha') && !initialParams.current.get('ponto')
+  )
+
+  useEffect(() => {
+    if (linkHandled.current || !lines.length) return
+    const params = initialParams.current
+    const lineRef = params?.get('linha') ?? null
+    const stopRef = params?.get('ponto') ?? null
+    let handled = true
+    if (lineRef) {
+      const found = lines.find((line) => line.numero === lineRef || line.id === lineRef)
+      if (found) setSelectedLine(found)
+      else handled = false
+    }
+    if (stopRef) {
+      void api
+        .stop(stopRef)
+        .then((stop) => {
+          if (stop) setSelectedStop(stop)
+        })
+        .catch(() => undefined)
+    }
+    if (handled) linkHandled.current = true
+  }, [lines])
+
+  useEffect(() => {
+    if (!linkHandled.current) return
+    const url = new URL(window.location.href)
+    url.searchParams.delete('linha')
+    url.searchParams.delete('ponto')
+    if (selectedLine) url.searchParams.set('linha', selectedLine.numero)
+    else if (selectedStop) url.searchParams.set('ponto', selectedStop.id)
+    window.history.replaceState(null, '', url.toString())
+  }, [selectedLine, selectedStop])
+
+  const activeVehicle = useMemo(
+    () =>
+      selectedVehicle
+        ? vehicles.find((vehicle) => vehicle.id === selectedVehicle.id) ?? selectedVehicle
+        : null,
+    [selectedVehicle, vehicles]
+  )
+
   useEffect(() => {
     document.title = selectedLine ? `BusJá · Linha ${selectedLine.numero}` : DEFAULT_TITLE
   }, [selectedLine])
@@ -242,10 +363,20 @@ export default function App() {
     onRefreshArrivals: () => {
       void arrivalsQuery.refetch()
     },
+    favoriteLines: favorites.lines,
+    favoriteStops: favorites.stops,
+    isFavoriteLine: favorites.isFavoriteLine,
+    isFavoriteStop: favorites.isFavoriteStop,
+    onFavoriteLine: (line: Line) =>
+      favorites.favoriteLine({ id: line.id, numero: line.numero, nome: line.nome }),
+    onFavoriteStop: (stop: Stop) =>
+      favorites.favoriteStop({ id: stop.id, nome: stop.nome }),
+    onShareLine: shareLine,
+    onShareStop: shareStop,
     status: statusQuery.data,
     offline,
     now,
-    version: statusQuery.data?.versao ?? '1.3.0',
+    version: statusQuery.data?.versao ?? '1.3.1',
     dark: theme.dark,
     onToggleTheme: theme.toggle,
     onOpenAbout: () => setAboutOpen(true),
@@ -273,6 +404,7 @@ export default function App() {
             route={routeQuery.data ?? null}
             selectedLineId={selectedLine?.id ?? null}
             selectedLineNumero={selectedLine?.numero ?? null}
+            selectedVehicleId={activeVehicle?.id ?? null}
             stops={stops}
             selectedStop={selectedStop}
             focusDirectionIndex={focusDirectionIndex}
@@ -337,6 +469,22 @@ export default function App() {
         <DonationDialog open={donationOpen} onClose={() => setDonationOpen(false)} />
         <NewsDialog open={newsOpen} onClose={() => setNewsOpen(false)} />
       </Suspense>
+
+      <VehicleDialog
+        vehicle={activeVehicle}
+        onClose={() => setSelectedVehicle(null)}
+        onOpenLine={openLineFromVehicle}
+        onShare={shareVehicle}
+      />
+
+      {toast && (
+        <div
+          role="status"
+          className="anim-enter pointer-events-none fixed bottom-24 left-1/2 z-[2100] -translate-x-1/2 rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-float dark:bg-white dark:text-slate-900"
+        >
+          {toast}
+        </div>
+      )}
     </div>
   )
 }
