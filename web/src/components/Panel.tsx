@@ -5,6 +5,7 @@ import { EmptyState } from './EmptyState'
 import { LineDetails } from './LineDetails'
 import { LineRow } from './LineRow'
 import { Logo } from './Logo'
+import { NewsBanner } from './NewsBanner'
 import { SearchBar } from './SearchBar'
 import { StatusChip } from './StatusChip'
 import { StopDetails } from './StopDetails'
@@ -52,6 +53,7 @@ export interface PanelProps {
   onToggleTheme: () => void
   onOpenAbout: () => void
   onOpenDonation: () => void
+  onOpenNews: () => void
 }
 
 function LineListSkeleton() {
@@ -109,7 +111,8 @@ export function Panel(props: PanelProps) {
     dark,
     onToggleTheme,
     onOpenAbout,
-    onOpenDonation
+    onOpenDonation,
+    onOpenNews
   } = props
 
   const activeLineId = selectedLine?.id ?? null
@@ -117,7 +120,7 @@ export function Panel(props: PanelProps) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className={`shrink-0 px-4 ${isDesktop ? 'pt-5' : 'pt-1'}`}>
+      <header className={`shrink-0 bg-gradient-to-b from-brand-50/70 via-white to-transparent px-4 dark:from-brand-500/10 dark:via-slate-900 dark:to-transparent ${isDesktop ? 'pt-5' : 'pt-1'}`}>
         <div className="flex items-center justify-between gap-2">
           <Logo compact={!isDesktop} />
           <div className="flex items-center gap-1.5">
@@ -191,6 +194,10 @@ export function Panel(props: PanelProps) {
       </header>
 
       <div className="hide-scrollbar min-h-0 flex-1 overflow-y-auto px-3 pb-6">
+        {!selectedStop && !selectedLine && tab === 'lines' && (
+          <NewsBanner onOpen={onOpenNews} />
+        )}
+
         {(offline || status?.stale) && (
           <div className="mb-2 mt-1 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-medium leading-snug text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
             <TriangleAlert size={14} className="mt-0.5 shrink-0" />
@@ -271,7 +278,7 @@ export function Panel(props: PanelProps) {
             )}
 
             {!linesLoading && !linesError && lines.length > 0 && (
-              <div className="space-y-0.5">
+              <div className="stagger-in space-y-0.5">
                 {lines.map((line) => (
                   <LineRow
                     key={line.id}
@@ -301,6 +308,14 @@ export function Panel(props: PanelProps) {
           <div className="flex items-center justify-between text-[10px] font-medium text-slate-400">
             <span>v{version} · dados: MTU/Cittati</span>
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onOpenNews}
+                className="hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                Novidades
+              </button>
+              <span aria-hidden>·</span>
               <button
                 type="button"
                 onClick={onOpenAbout}

@@ -92,7 +92,7 @@ export function StopDetails({
           />
         )}
 
-        <div className="mt-2 space-y-2">
+        <div className="stagger-in mt-2 space-y-2">
           {arrivals.map((arrival) => (
             <button
               key={`${arrival.id}-${arrival.linhaNumero}`}

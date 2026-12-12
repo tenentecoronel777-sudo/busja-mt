@@ -12,7 +12,7 @@ Site gratuito e sem anúncios: mapa ao vivo, busca de linhas e paradas, itinerá
 - **Mais informação por veículo**: linha, sentido, `tripId`, atraso, próximo ponto, rumo e velocidade.
 - **Horários programados**: o GTFS permite previsão por tabela quando não há GPS.
 - **Celular fraco**: carregamento dividido em partes, mapa sob demanda, marcadores em canvas, modo leve automático e polling adaptativo.
-- **Mapa mais leve**: tiles CARTO, sem retina em modo leve, sem animações e com menos marcadores.
+- **Mapa mais leve**: tiles Esri, sem retina em modo leve, animações curtas e menos marcadores.
 
 ## Funcionalidades
 
@@ -21,7 +21,7 @@ Site gratuito e sem anúncios: mapa ao vivo, busca de linhas e paradas, itinerá
 - **Busca de linhas e paradas**, com detalhes, itinerário e sentidos (ida/volta) em duas cores.
 - **Previsão de chegada** por parada, usando GPS quando disponível e a tabela do GTFS como alternativa, sem inventar dados.
 - **Status honesto**: online/atrasado/offline e aviso “dados de X minutos atrás” quando a fonte falha, mantendo a última posição conhecida.
-- **Tema claro e escuro**, mapa minimalista com tiles CARTO.
+- **Tema claro e escuro**, mapa minimalista com tiles Esri.
 - **PWA instalável** (manifest, service worker, ícones) com shell offline.
 - **Sobre** com versão, fonte dos dados, aviso de projeto não oficial e créditos.
 - **Doação voluntária por Pix** com QR Code local e payload validado.
@@ -108,6 +108,6 @@ O deploy é feito no Render a partir da branch `main`:
 
 ## Fonte dos dados e avisos
 
-Os dados vêm do GTFS e do GPS da frota de transporte coletivo de Cuiabá e Várzea Grande, publicados pelo sistema MTU/Cittati e acessados por meio do serviço aberto `mapamtu.hopto.org`. Todo o processamento, os cálculos de chegada, a interface e o mapa são deste projeto. Os tiles do mapa são do OpenStreetMap/CARTO.
+Os dados vêm do GTFS e do GPS da frota de transporte coletivo de Cuiabá e Várzea Grande, publicados pelo sistema MTU/Cittati e acessados por meio do serviço aberto `mapamtu.hopto.org`. Todo o processamento, os cálculos de chegada, a interface e o mapa são deste projeto. Os tiles do mapa são da Esri.
 
 Projeto **não oficial**, sem vínculo com prefeituras ou empresas de transporte. As previsões são estimativas e podem variar. Não use o site para decisões de segurança.

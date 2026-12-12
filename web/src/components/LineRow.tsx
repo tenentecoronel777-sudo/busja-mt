@@ -18,7 +18,7 @@ export function LineRow({
     <button
       type="button"
       onClick={() => onSelect(line)}
-      className={`group flex w-full items-center gap-3 rounded-2xl px-2.5 py-2.5 text-left transition ${
+      className={`press group flex w-full items-center gap-3 rounded-2xl px-2.5 py-2.5 text-left transition ${
         active
           ? 'bg-brand-50 ring-1 ring-brand-200 dark:bg-brand-500/10 dark:ring-brand-500/30'
           : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'

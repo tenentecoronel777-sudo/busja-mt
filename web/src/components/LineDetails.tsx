@@ -103,7 +103,7 @@ export function LineDetails({
           </p>
         )}
 
-        <div className="mt-2 space-y-2">
+        <div className="stagger-in mt-2 space-y-2">
           {directions.map((direction, index) => {
             const color = directionColor(line.numero, index)
             const first = direction.stops[0]?.nome

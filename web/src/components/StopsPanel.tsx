@@ -63,7 +63,7 @@ export function StopsPanel({
       )}
 
       {!loading && stops.length > 0 && (
-        <div className="space-y-1">
+        <div className="stagger-in space-y-1">
           {stops.map((stop) => {
             const active = stop.id === activeStopId
             return (
@@ -71,7 +71,7 @@ export function StopsPanel({
                 key={stop.id}
                 type="button"
                 onClick={() => onSelect(stop)}
-                className={`flex w-full items-center gap-3 rounded-2xl px-2.5 py-2.5 text-left transition ${
+                className={`press flex w-full items-center gap-3 rounded-2xl px-2.5 py-2.5 text-left transition ${
                   active
                     ? 'bg-brand-50 ring-1 ring-brand-200 dark:bg-brand-500/10 dark:ring-brand-500/30'
                     : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'

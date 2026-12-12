@@ -259,7 +259,7 @@ const VehiclesLayer = memo(function VehiclesLayer({
 
   useEffect(() => {
     setBounds(map.getBounds())
-  }, [map, vehicles])
+  }, [map])
 
   const iconFor = (label: string, color: string, selected: boolean, mini: boolean) => {
     const key = `${label}|${color}|${selected}|${mini}`
@@ -413,7 +413,6 @@ export const MapView = memo(function MapView({
         maxNativeZoom={18}
         updateWhenIdle
         keepBuffer={lite ? 1 : 2}
-        detectRetina={!lite}
       />
 
       <ZoomControl position="topright" />

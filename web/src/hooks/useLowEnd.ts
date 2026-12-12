@@ -17,17 +17,33 @@ export function useLowEnd(): boolean {
       deviceMemory?: number
       connection?: NetworkInformationLike
     }
-    const cores = nav.hardwareConcurrency ?? 8
-    const memory = nav.deviceMemory ?? 8
-    const connection = nav.connection
-    const saveData = connection?.saveData === true
-    const slowNetwork = /(^|-)2g$/.test(connection?.effectiveType ?? '')
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const smallScreen = window.matchMedia('(max-width: 640px)').matches
+    const smallScreen = window.matchMedia('(max-width: 640px)')
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
-    setLowEnd(
-      saveData || slowNetwork || smallScreen || cores <= 4 || memory <= 2 || reducedMotion
-    )
+    const evaluate = () => {
+      const cores = nav.hardwareConcurrency ?? 8
+      const memory = nav.deviceMemory ?? 8
+      const connection = nav.connection
+      const saveData = connection?.saveData === true
+      const slowNetwork = /(^|-)2g$/.test(connection?.effectiveType ?? '')
+      const next =
+        saveData ||
+        slowNetwork ||
+        smallScreen.matches ||
+        cores <= 4 ||
+        memory <= 2 ||
+        reducedMotion.matches
+      document.documentElement.classList.toggle('lite', next)
+      setLowEnd(next)
+    }
+
+    evaluate()
+    smallScreen.addEventListener('change', evaluate)
+    reducedMotion.addEventListener('change', evaluate)
+    return () => {
+      smallScreen.removeEventListener('change', evaluate)
+      reducedMotion.removeEventListener('change', evaluate)
+    }
   }, [])
 
   return lowEnd

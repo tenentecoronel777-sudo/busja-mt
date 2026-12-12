@@ -20,6 +20,9 @@ const AboutDialog = lazy(() =>
 const DonationDialog = lazy(() =>
   import('./components/DonationDialog').then((module) => ({ default: module.DonationDialog }))
 )
+const NewsDialog = lazy(() =>
+  import('./components/NewsDialog').then((module) => ({ default: module.NewsDialog }))
+)
 
 const DEFAULT_TITLE = 'BusJá — ônibus de Cuiabá em tempo real'
 
@@ -49,6 +52,7 @@ export default function App() {
   const [sheetSnap, setSheetSnap] = useState<SheetSnap>(0)
   const [aboutOpen, setAboutOpen] = useState(false)
   const [donationOpen, setDonationOpen] = useState(false)
+  const [newsOpen, setNewsOpen] = useState(false)
 
   const lite = useLowEnd()
   const debouncedQuery = useDebounced(query, lite ? 420 : 260)
@@ -245,7 +249,8 @@ export default function App() {
     dark: theme.dark,
     onToggleTheme: theme.toggle,
     onOpenAbout: () => setAboutOpen(true),
-    onOpenDonation: () => setDonationOpen(true)
+    onOpenDonation: () => setDonationOpen(true),
+    onOpenNews: () => setNewsOpen(true)
   }
 
   const userPosition =
@@ -254,7 +259,7 @@ export default function App() {
       : null
 
   return (
-    <div className="flex h-[100dvh] w-full overflow-hidden bg-slate-100 dark:bg-slate-950">
+    <div className="flex h-[100dvh] w-full overflow-hidden bg-gradient-to-br from-slate-100 via-white to-sky-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
       {isDesktop && (
         <aside className="hidden w-[400px] shrink-0 border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:block">
           <Panel {...panelProps} variant="desktop" />
@@ -312,6 +317,7 @@ export default function App() {
           onOpenDonation={() => setDonationOpen(true)}
         />
         <DonationDialog open={donationOpen} onClose={() => setDonationOpen(false)} />
+        <NewsDialog open={newsOpen} onClose={() => setNewsOpen(false)} />
       </Suspense>
     </div>
   )

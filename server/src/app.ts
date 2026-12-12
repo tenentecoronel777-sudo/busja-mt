@@ -57,7 +57,7 @@ export function createApp(options: AppOptions = {}) {
         "base-uri 'self'",
         "form-action 'self'",
         "frame-ancestors 'none'",
-        "img-src 'self' data: blob: https://*.basemaps.cartocdn.com https://*.tile.openstreetmap.org https://server.arcgisonline.com",
+        "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://server.arcgisonline.com",
         "style-src 'self' 'unsafe-inline'",
         "script-src 'self'",
         "connect-src 'self'",
