@@ -115,6 +115,14 @@
   background: #0b1220;
 }
 
+.bus-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 450;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
 .leaflet-tile-pane {
   filter: grayscale(0.5) brightness(1.04) contrast(0.94) saturate(0.85);
 }

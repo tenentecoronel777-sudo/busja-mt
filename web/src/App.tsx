@@ -286,6 +286,24 @@ export default function App() {
           />
         </Suspense>
 
+        <div className="anim-enter pointer-events-none absolute left-3 top-3 z-[900] inline-flex items-center gap-1.5 rounded-full border border-white/70 bg-white/90 px-2.5 py-1 text-[10px] font-extrabold text-slate-700 shadow-soft dark:border-slate-700/70 dark:bg-slate-900/90 dark:text-slate-200">
+          <span className="relative flex h-1.5 w-1.5">
+            <span
+              className={`absolute inline-flex h-full w-full rounded-full opacity-60 ${
+                offline || statusQuery.data?.stale ? 'bg-amber-500' : 'animate-ping bg-emerald-500'
+              }`}
+            />
+            <span
+              className={`relative inline-flex h-1.5 w-1.5 rounded-full ${
+                offline || statusQuery.data?.stale ? 'bg-amber-500' : 'bg-emerald-500'
+              }`}
+            />
+          </span>
+          {offline || statusQuery.data?.stale
+            ? 'reconectando'
+            : `${vehicles.length} ônibus ao vivo`}
+        </div>
+
         <button
           type="button"
           onClick={locate}

@@ -1,15 +1,13 @@
 import * as L from 'leaflet'
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef } from 'react'
 import {
   CircleMarker,
   MapContainer,
-  Marker,
   Polyline,
   TileLayer,
   Tooltip,
   ZoomControl,
-  useMap,
-  useMapEvents
+  useMap
 } from 'react-leaflet'
 import { directionColor, lineColor } from '../lib/colors'
 import type { RouteResult, Stop, Vehicle } from '../lib/types'
@@ -21,22 +19,6 @@ const DARK_TILES =
   'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'
 const ATTRIBUTION =
   'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'
-
-const escapeHtml = (value: string): string =>
-  value.replace(/[&<>"']/g, (character) => {
-    switch (character) {
-      case '&':
-        return '&amp;'
-      case '<':
-        return '&lt;'
-      case '>':
-        return '&gt;'
-      case '"':
-        return '&quot;'
-      default:
-        return '&#39;'
-    }
-  })
 
 function RouteFocus({
   route,
@@ -121,22 +103,19 @@ const RouteLayer = memo(function RouteLayer({
   if (!route) return null
   return (
     <>
-      {route.directions.map((direction, index) => {
-        const color = directionColor(route.line.numero, index)
-        return (
-          <Polyline
-            key={direction.id}
-            positions={direction.path}
-            pathOptions={{
-              color,
-              weight: lite ? 4 : 5,
-              opacity: 0.95,
-              lineCap: 'round',
-              lineJoin: 'round'
-            }}
-          />
-        )
-      })}
+      {route.directions.map((direction, index) => (
+        <Polyline
+          key={direction.id}
+          positions={direction.path}
+          pathOptions={{
+            color: directionColor(route.line.numero, index),
+            weight: lite ? 4 : 5,
+            opacity: 0.95,
+            lineCap: 'round',
+            lineJoin: 'round'
+          }}
+        />
+      ))}
     </>
   )
 })
@@ -234,128 +213,321 @@ const StopsLayer = memo(function StopsLayer({
   )
 })
 
-const VehiclesLayer = memo(function VehiclesLayer({
+interface BusState {
+  lat: number
+  lng: number
+  fromLat: number
+  fromLng: number
+  targetLat: number
+  targetLng: number
+  startedAt: number
+  angle: number
+  fromAngle: number
+  targetAngle: number
+  color: string
+  label: string
+  highlighted: boolean
+}
+
+function roundRect(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number
+) {
+  const r = Math.min(radius, width / 2, height / 2)
+  context.beginPath()
+  context.moveTo(x + r, y)
+  context.arcTo(x + width, y, x + width, y + height, r)
+  context.arcTo(x + width, y + height, x, y + height, r)
+  context.arcTo(x, y + height, x, y, r)
+  context.arcTo(x, y, x + width, y, r)
+  context.closePath()
+}
+
+function drawBus(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  angle: number,
+  color: string,
+  halo: string,
+  highlighted: boolean,
+  label: string,
+  scale: number
+) {
+  const width = 9 * scale
+  const height = 18 * scale
+  context.save()
+  context.translate(x, y)
+  context.rotate((angle * Math.PI) / 180)
+
+  context.fillStyle = halo
+  roundRect(context, -width / 2 - 1.4, -height / 2 - 1.4, width + 2.8, height + 2.8, 3.4)
+  context.fill()
+
+  context.fillStyle = color
+  roundRect(context, -width / 2, -height / 2, width, height, 2.8)
+  context.fill()
+
+  context.fillStyle = 'rgba(255,255,255,0.88)'
+  roundRect(context, -width / 2 + 1.8, -height / 2 + 2, width - 3.6, height * 0.2, 1.2)
+  context.fill()
+
+  context.fillStyle = 'rgba(255,255,255,0.45)'
+  roundRect(context, -width / 2 + 2, height / 2 - height * 0.22, width - 4, height * 0.12, 1)
+  context.fill()
+
+  context.strokeStyle = 'rgba(255,255,255,0.45)'
+  context.lineWidth = Math.max(0.7, scale)
+  context.beginPath()
+  context.moveTo(-width / 2 + 1.5, 0)
+  context.lineTo(width / 2 - 1.5, 0)
+  context.stroke()
+
+  if (highlighted) {
+    context.strokeStyle = color
+    context.lineWidth = 2 * scale
+    context.beginPath()
+    context.arc(0, 0, width * 0.95, 0, Math.PI * 2)
+    context.stroke()
+  }
+
+  context.restore()
+
+  if (highlighted && label) {
+    const fontSize = Math.round(10 * scale)
+    context.font = `800 ${fontSize}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`
+    const textWidth = context.measureText(label).width
+    const boxWidth = textWidth + 8
+    const boxHeight = fontSize + 5
+    const boxY = y + height / 2 + 4
+    context.fillStyle = color
+    roundRect(context, x - boxWidth / 2, boxY, boxWidth, boxHeight, 5)
+    context.fill()
+    context.fillStyle = '#ffffff'
+    context.textAlign = 'center'
+    context.textBaseline = 'middle'
+    context.fillText(label, x, boxY + boxHeight / 2 + 0.5)
+  }
+}
+
+const BusCanvas = memo(function BusCanvas({
   vehicles,
   selectedLineId,
   selectedLineNumero,
   lite,
+  dark,
   onSelectVehicle
 }: {
   vehicles: Vehicle[]
   selectedLineId: string | null
   selectedLineNumero: string | null
   lite: boolean
+  dark: boolean
   onSelectVehicle: (vehicle: Vehicle) => void
 }) {
   const map = useMap()
-  const [zoom, setZoom] = useState(12)
-  const [bounds, setBounds] = useState(() => map.getBounds())
-  const iconCache = useRef(new Map<string, L.DivIcon>())
-  useMapEvents({
-    zoomend: (event) => setZoom((event.target as L.Map).getZoom()),
-    moveend: () => setBounds(map.getBounds())
-  })
-  useEffect(() => setZoom(map.getZoom()), [map])
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const buses = useRef(new Map<string, BusState>())
+  const vehiclesById = useRef(new Map<string, Vehicle>())
+  const hitAreas = useRef(new Map<string, { x: number; y: number }>())
+  const animationFrame = useRef(0)
+  const drawFrame = useRef(0)
+  const drawRef = useRef<() => void>(() => {})
+  const propsRef = useRef({ lite, dark, selectedLineId, selectedLineNumero })
+  const onSelectRef = useRef(onSelectVehicle)
+
+  propsRef.current = { lite, dark, selectedLineId, selectedLineNumero }
+  onSelectRef.current = onSelectVehicle
+  vehiclesById.current = new Map(vehicles.map((vehicle) => [vehicle.id, vehicle]))
+
+  const matchesSelection = (vehicle: Vehicle) =>
+    Boolean(
+      selectedLineId &&
+        (vehicle.linhaId === selectedLineId || vehicle.linhaNumero === selectedLineNumero)
+    ) ||
+    Boolean(selectedLineNumero && vehicle.linhaNumero === selectedLineNumero)
 
   useEffect(() => {
-    setBounds(map.getBounds())
+    const canvas = document.createElement('canvas')
+    canvas.className = 'bus-canvas'
+    canvas.setAttribute('aria-hidden', 'true')
+    map.getContainer().appendChild(canvas)
+    canvasRef.current = canvas
+    const context = canvas.getContext('2d')
+
+    const dpr = () => Math.min(window.devicePixelRatio || 1, propsRef.current.lite ? 1.5 : 2)
+
+    const resize = () => {
+      const size = map.getSize()
+      const ratio = dpr()
+      canvas.width = Math.round(size.x * ratio)
+      canvas.height = Math.round(size.y * ratio)
+      canvas.style.width = `${size.x}px`
+      canvas.style.height = `${size.y}px`
+      scheduleDraw()
+    }
+
+    const draw = () => {
+      if (!context || !canvasRef.current) return
+      const size = map.getSize()
+      const ratio = dpr()
+      const { lite: low, dark: darkMode } = propsRef.current
+      const zoom = map.getZoom()
+      const scale = Math.max(0.7, Math.min(1.35, 0.7 + (zoom - 11) * 0.16))
+      const bounds = map.getBounds().pad(0.05)
+      const center = map.getCenter()
+      const max = low ? 90 : 220
+      const halo = darkMode ? '#0f172a' : '#ffffff'
+
+      context.setTransform(ratio, 0, 0, ratio, 0, 0)
+      context.clearRect(0, 0, size.x, size.y)
+
+      const all = [...buses.current.entries()].filter(([, bus]) =>
+        bounds.contains([bus.lat, bus.lng])
+      )
+      const highlighted = all.filter(([, bus]) => bus.highlighted)
+      const rest = all
+        .filter(([, bus]) => !bus.highlighted)
+        .sort((a, b) => {
+          const da = center.distanceTo([a[1].lat, a[1].lng])
+          const db = center.distanceTo([b[1].lat, b[1].lng])
+          return da - db
+        })
+      const roomForRest = Math.max(0, max - highlighted.length)
+      const visible = [...rest.slice(0, roomForRest), ...highlighted.slice(0, max)]
+
+      hitAreas.current.clear()
+      for (const [id, bus] of visible) {
+        const point = map.latLngToContainerPoint([bus.lat, bus.lng])
+        drawBus(context, point.x, point.y, bus.angle, bus.color, halo, bus.highlighted, bus.label, scale)
+        hitAreas.current.set(id, { x: point.x, y: point.y })
+      }
+    }
+
+    const scheduleDraw = () => {
+      if (drawFrame.current) return
+      drawFrame.current = requestAnimationFrame(() => {
+        drawFrame.current = 0
+        draw()
+      })
+    }
+
+    const onZoomStart = () => {
+      canvas.style.opacity = '0'
+    }
+    const onZoomEnd = () => {
+      canvas.style.opacity = '1'
+      scheduleDraw()
+    }
+
+    const onClick = (event: L.LeafletMouseEvent) => {
+      const point = event.containerPoint
+      let bestId: string | null = null
+      let bestDistance = 18
+      for (const [id, hit] of hitAreas.current) {
+        const distance = Math.hypot(hit.x - point.x, hit.y - point.y)
+        if (distance < bestDistance) {
+          bestDistance = distance
+          bestId = id
+        }
+      }
+      if (!bestId) return
+      const vehicle = vehiclesById.current.get(bestId)
+      if (vehicle) onSelectRef.current(vehicle)
+    }
+
+    map.on('move', scheduleDraw)
+    map.on('zoomstart', onZoomStart)
+    map.on('zoomend', onZoomEnd)
+    map.on('resize', resize)
+    map.on('click', onClick)
+    drawRef.current = draw
+    resize()
+
+    return () => {
+      map.off('move', scheduleDraw)
+      map.off('zoomstart', onZoomStart)
+      map.off('zoomend', onZoomEnd)
+      map.off('resize', resize)
+      map.off('click', onClick)
+      if (drawFrame.current) cancelAnimationFrame(drawFrame.current)
+      if (animationFrame.current) cancelAnimationFrame(animationFrame.current)
+      canvas.remove()
+      canvasRef.current = null
+    }
   }, [map])
 
-  const iconFor = (label: string, color: string, selected: boolean, mini: boolean) => {
-    const key = `${label}|${color}|${selected}|${mini}`
-    const cached = iconCache.current.get(key)
-    if (cached) return cached
-    if (iconCache.current.size > 200) iconCache.current.clear()
-    const icon = L.divIcon({
-      className: 'bus-pin-wrapper',
-      html: `<div class="bus-pin ${mini ? 'bus-pin--mini' : ''} ${
-        selected ? 'bus-pin--selected' : ''
-      }" style="--pin:${color}">${mini ? '' : escapeHtml(label)}</div>`,
-      iconSize: [0, 0],
-      iconAnchor: [0, 0]
-    })
-    iconCache.current.set(key, icon)
-    return icon
-  }
-
-  const { highlighted, others } = useMemo(() => {
-    const visible = vehicles.filter((vehicle) =>
-      bounds.pad(0.15).contains([vehicle.lat, vehicle.lng])
-    )
-    const hasSelection = Boolean(selectedLineId || selectedLineNumero)
-    const highlightedList: Vehicle[] = []
-    const otherList: Vehicle[] = []
-    for (const vehicle of visible) {
-      const matches =
-        hasSelection &&
-        (vehicle.linhaId === selectedLineId || vehicle.linhaNumero === selectedLineNumero)
-      if (matches) highlightedList.push(vehicle)
-      else otherList.push(vehicle)
+  useEffect(() => {
+    const now = performance.now()
+    const duration = lite ? 350 : 900
+    const seen = new Set<string>()
+    for (const vehicle of vehicles) {
+      seen.add(vehicle.id)
+      const highlighted = matchesSelection(vehicle)
+      const previous = buses.current.get(vehicle.id)
+      if (previous) {
+        previous.fromLat = previous.lat
+        previous.fromLng = previous.lng
+        previous.targetLat = vehicle.lat
+        previous.targetLng = vehicle.lng
+        previous.startedAt = now
+        previous.fromAngle = previous.angle
+        previous.targetAngle = vehicle.angulo ?? previous.angle
+        previous.angle = previous.fromAngle
+        previous.color = lineColor(vehicle.linhaNumero || vehicle.linhaId || 'bus')
+        previous.label = vehicle.linhaNumero || ''
+        previous.highlighted = highlighted
+      } else {
+        buses.current.set(vehicle.id, {
+          lat: vehicle.lat,
+          lng: vehicle.lng,
+          fromLat: vehicle.lat,
+          fromLng: vehicle.lng,
+          targetLat: vehicle.lat,
+          targetLng: vehicle.lng,
+          startedAt: 0,
+          angle: vehicle.angulo ?? 0,
+          fromAngle: vehicle.angulo ?? 0,
+          targetAngle: vehicle.angulo ?? 0,
+          color: lineColor(vehicle.linhaNumero || vehicle.linhaId || 'bus'),
+          label: vehicle.linhaNumero || '',
+          highlighted
+        })
+      }
     }
-    return {
-      highlighted: highlightedList.slice(0, 30),
-      others: otherList.slice(0, lite ? 80 : 160)
+    for (const id of [...buses.current.keys()]) if (!seen.has(id)) buses.current.delete(id)
+
+    if (animationFrame.current) return
+    const tick = (time: number) => {
+      let active = false
+      for (const bus of buses.current.values()) {
+        if (!bus.startedAt) continue
+        const progress = Math.min(1, (time - bus.startedAt) / duration)
+        const eased = 1 - (1 - progress) ** 3
+        bus.lat = bus.fromLat + (bus.targetLat - bus.fromLat) * eased
+        bus.lng = bus.fromLng + (bus.targetLng - bus.fromLng) * eased
+        const delta = ((bus.targetAngle - bus.fromAngle + 540) % 360) - 180
+        bus.angle = (bus.fromAngle + delta * eased + 360) % 360
+        if (progress >= 1) {
+          bus.startedAt = 0
+          bus.lat = bus.targetLat
+          bus.lng = bus.targetLng
+          bus.angle = bus.targetAngle
+        } else {
+          active = true
+        }
+      }
+      if (canvasRef.current) drawRef.current()
+      animationFrame.current = active ? requestAnimationFrame(tick) : 0
     }
-  }, [vehicles, selectedLineId, selectedLineNumero, lite, bounds])
+    animationFrame.current = requestAnimationFrame(tick)
+  }, [vehicles, lite, selectedLineId, selectedLineNumero])
 
-  return (
-    <>
-      {others.map((vehicle) => (
-        <CircleMarker
-          key={vehicle.id}
-          center={[vehicle.lat, vehicle.lng]}
-          radius={zoom >= 14 ? 5 : 4}
-          pathOptions={{
-            color: '#ffffff',
-            weight: 1,
-            fillColor: lineColor(vehicle.linhaNumero || vehicle.linhaId || 'bus'),
-            fillOpacity: 0.9
-          }}
-          eventHandlers={{ click: () => onSelectVehicle(vehicle) }}
-        />
-      ))}
-      {highlighted.map((vehicle) => {
-        const color = lineColor(vehicle.linhaNumero || vehicle.linhaId || 'bus')
-        return (
-          <Marker
-            key={vehicle.id}
-            position={[vehicle.lat, vehicle.lng]}
-            icon={iconFor(vehicle.linhaNumero || '—', color, true, false)}
-            zIndexOffset={500}
-            eventHandlers={{ click: () => onSelectVehicle(vehicle) }}
-          />
-        )
-      })}
-    </>
-  )
-})
-
-const UserLayer = memo(function UserLayer({
-  position,
-  lite
-}: {
-  position: { lat: number; lng: number } | null
-  lite: boolean
-}) {
-  if (!position) return null
-  return (
-    <CircleMarker
-      center={[position.lat, position.lng]}
-      radius={7}
-      pathOptions={{
-        color: '#ffffff',
-        weight: 3,
-        fillColor: '#2563eb',
-        fillOpacity: 1
-      }}
-    >
-      {!lite && (
-        <Tooltip permanent direction="top" offset={[0, -8]} opacity={1}>
-          Você
-        </Tooltip>
-      )}
-    </CircleMarker>
-  )
+  return null
 })
 
 export interface MapViewProps {
@@ -420,11 +592,12 @@ export const MapView = memo(function MapView({
       <RouteLayer route={route} lite={lite} />
       <RouteStopsLayer route={route} lite={lite} onSelectStop={onSelectStop} />
       <StopsLayer stops={stops} lite={lite} onSelectStop={onSelectStop} />
-      <VehiclesLayer
+      <BusCanvas
         vehicles={vehicles}
         selectedLineId={selectedLineId}
         selectedLineNumero={selectedLineNumero}
         lite={lite}
+        dark={dark}
         onSelectVehicle={onSelectVehicle}
       />
       <UserLayer position={userPosition} lite={lite} />
@@ -438,5 +611,33 @@ export const MapView = memo(function MapView({
       <StopFocus stop={selectedStop} bottomInset={bottomInset} />
       <UserFocus position={userPosition} bottomInset={bottomInset} />
     </MapContainer>
+  )
+})
+
+const UserLayer = memo(function UserLayer({
+  position,
+  lite
+}: {
+  position: { lat: number; lng: number } | null
+  lite: boolean
+}) {
+  if (!position) return null
+  return (
+    <CircleMarker
+      center={[position.lat, position.lng]}
+      radius={7}
+      pathOptions={{
+        color: '#ffffff',
+        weight: 3,
+        fillColor: '#2563eb',
+        fillOpacity: 1
+      }}
+    >
+      {!lite && (
+        <Tooltip permanent direction="top" offset={[0, -8]} opacity={1}>
+          Você
+        </Tooltip>
+      )}
+    </CircleMarker>
   )
 })
