@@ -1,3 +1,10 @@
+/** Alguns nomes do GTFS vêm como código numérico; troca por rótulo legível. */
+export function stopLabel(nome: string | null | undefined): string {
+  const value = (nome ?? '').trim()
+  if (!value || /^\d+$/.test(value)) return 'Ponto de ônibus'
+  return value
+}
+
 export function formatDistance(meters: number | null | undefined): string {
   if (meters === null || meters === undefined || !Number.isFinite(Number(meters))) return ''
   const value = Number(meters)

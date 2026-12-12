@@ -1,5 +1,5 @@
 import { ArrowLeft, Clock, MapPin, RefreshCw, Share2, Star, TriangleAlert } from 'lucide-react'
-import { formatDistance } from '../lib/format'
+import { formatDistance, stopLabel } from '../lib/format'
 import type { Arrival, Stop } from '../lib/types'
 import { EmptyState } from './EmptyState'
 import { LineBadge } from './LineBadge'
@@ -27,6 +27,11 @@ export function StopDetails({
   onFavorite?: () => void
   onShare?: () => void
 }) {
+  // Alguns códigos do GTFS vêm no lugar do nome; mostra algo legível.
+  const semNome = !stop.nome || /^\d+$/.test(stop.nome.trim())
+  const nome = stopLabel(stop.nome)
+  const detalhe = stop.endereco || stop.cidade || (semNome ? `Código ${stop.id}` : 'Endereço não informado')
+
   return (
     <div className="animate-slide-up">
       <button
@@ -44,10 +49,10 @@ export function StopDetails({
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-extrabold leading-tight text-slate-900 dark:text-slate-100">
-            {stop.nome}
+            {nome}
           </h2>
           <p className="mt-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            {stop.endereco || stop.cidade || 'Endereço não informado'}
+            {detalhe}
             {Number.isFinite(stop.distancia) ? ` · ${formatDistance(stop.distancia)} de você` : ''}
           </p>
         </div>

@@ -1,6 +1,6 @@
 import { BusFront, Heart, Info, MapPin, SearchX, Star, TriangleAlert } from 'lucide-react'
 import type { FavoriteLine, FavoriteStop } from '../lib/favorites'
-import { formatAge } from '../lib/format'
+import { formatAge, stopLabel } from '../lib/format'
 import type { Arrival, Line, RouteResult, Status, Stop, Vehicle } from '../lib/types'
 import { EmptyState } from './EmptyState'
 import { LineDetails } from './LineDetails'
@@ -255,7 +255,7 @@ export function Panel(props: PanelProps) {
                 >
                   <MapPin size={11} className="text-brand-500" />
                   <span className="max-w-[9rem] truncate text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-                    {stop.nome}
+                    {stopLabel(stop.nome)}
                   </span>
                 </button>
               ))}

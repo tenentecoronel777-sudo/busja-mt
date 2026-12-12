@@ -1,5 +1,5 @@
 import { Crosshair, Loader2, MapPin } from 'lucide-react'
-import { formatDistance } from '../lib/format'
+import { formatDistance, stopLabel } from '../lib/format'
 import type { Stop } from '../lib/types'
 import { EmptyState } from './EmptyState'
 
@@ -82,7 +82,7 @@ export function StopsPanel({
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
-                    {stop.nome}
+                    {stopLabel(stop.nome)}
                   </span>
                   <span className="mt-0.5 block truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
                     {stop.endereco || stop.cidade || 'Endereço não informado'}
