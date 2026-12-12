@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { X } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BottomSheet, sheetFraction, type SheetSnap } from './components/BottomSheet'
 import { Panel, type PanelProps, type PanelTab } from './components/Panel'
@@ -51,6 +52,7 @@ export default function App() {
   const [selectedLine, setSelectedLine] = useState<Line | null>(null)
   const [selectedStop, setSelectedStop] = useState<Stop | null>(null)
   const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null)
+  const [vehicleOpen, setVehicleOpen] = useState(false)
   const [focusDirectionIndex, setFocusDirectionIndex] = useState<number | null>(null)
   const [sheetSnap, setSheetSnap] = useState<SheetSnap>(0)
   const [aboutOpen, setAboutOpen] = useState(false)
@@ -141,24 +143,31 @@ export default function App() {
     if (!isDesktop) setSheetSnap((current) => (current === 0 ? 1 : current))
   }, [isDesktop])
 
+  const clearVehicle = useCallback(() => {
+    setSelectedVehicle(null)
+    setVehicleOpen(false)
+  }, [])
+
   const selectLine = useCallback(
     (line: Line) => {
       setSelectedLine(line)
       setSelectedStop(null)
       setTab('lines')
       setFocusDirectionIndex(null)
+      clearVehicle()
       if (!isDesktop) setSheetSnap(1)
     },
-    [isDesktop]
+    [isDesktop, clearVehicle]
   )
 
   const selectVehicle = useCallback((vehicle: Vehicle) => {
     setSelectedVehicle(vehicle)
+    setVehicleOpen(true)
   }, [])
 
   const openLineFromVehicle = useCallback(
     (vehicle: Vehicle) => {
-      setSelectedVehicle(null)
+      clearVehicle()
       selectLine({
         id: vehicle.linhaId ?? vehicle.linhaNumero,
         numero: vehicle.linhaNumero,
@@ -166,7 +175,7 @@ export default function App() {
         veiculosAtivos: 1
       })
     },
-    [selectLine]
+    [clearVehicle, selectLine]
   )
 
   const selectLineNumber = useCallback(
@@ -180,9 +189,10 @@ export default function App() {
   const selectStop = useCallback(
     (stop: Stop) => {
       setSelectedStop(stop)
+      clearVehicle()
       expandSheet()
     },
-    [expandSheet]
+    [clearVehicle, expandSheet]
   )
 
   const clearLine = useCallback(() => {
@@ -190,7 +200,10 @@ export default function App() {
     setFocusDirectionIndex(null)
   }, [])
 
-  const clearStop = useCallback(() => setSelectedStop(null), [])
+  const clearStop = useCallback(() => {
+    setSelectedStop(null)
+    clearVehicle()
+  }, [clearVehicle])
 
   const changeQuery = useCallback(
     (value: string) => {
@@ -198,9 +211,10 @@ export default function App() {
       setSelectedLine(null)
       setSelectedStop(null)
       setFocusDirectionIndex(null)
+      clearVehicle()
       expandSheet()
     },
-    [expandSheet]
+    [clearVehicle, expandSheet]
   )
 
   const changeTab = useCallback((next: PanelTab) => {
@@ -208,7 +222,8 @@ export default function App() {
     setSelectedStop(null)
     setSelectedLine(null)
     setFocusDirectionIndex(null)
-  }, [])
+    clearVehicle()
+  }, [clearVehicle])
 
   const requestLocation = geo.request
   const locate = useCallback(() => {
@@ -326,6 +341,12 @@ export default function App() {
     document.title = selectedLine ? `BusJá · Linha ${selectedLine.numero}` : DEFAULT_TITLE
   }, [selectedLine])
 
+  // Veículo saiu do feed: não faz sentido continuar isolando ele no mapa.
+  useEffect(() => {
+    if (!selectedVehicle || !vehiclesQuery.data) return
+    if (!vehiclesQuery.data.some((vehicle) => vehicle.id === selectedVehicle.id)) clearVehicle()
+  }, [vehiclesQuery.data, selectedVehicle, clearVehicle])
+
   const offline = statusQuery.isError || vehiclesQuery.isError
 
   const panelProps: PanelProps = {
@@ -433,8 +454,33 @@ export default function App() {
           </span>
           {offline || statusQuery.data?.stale
             ? 'reconectando'
-            : `${vehicles.length} ônibus ao vivo`}
+            : activeVehicle
+              ? '1 ônibus em foco'
+              : `${vehicles.length} ônibus ao vivo`}
         </div>
+
+        {activeVehicle && !vehicleOpen && (
+          <div className="anim-enter absolute left-3 top-[48px] z-[900] flex items-center gap-1.5 rounded-full border border-white/70 bg-white/95 py-1 pl-1 pr-1.5 shadow-soft dark:border-slate-700/70 dark:bg-slate-900/95">
+            <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
+              {activeVehicle.linhaNumero || '—'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setVehicleOpen(true)}
+              className="text-[10px] font-bold text-slate-700 dark:text-slate-200"
+            >
+              Ônibus {activeVehicle.prefixo || activeVehicle.id} · ver detalhes
+            </button>
+            <button
+              type="button"
+              onClick={clearVehicle}
+              aria-label="Mostrar todos os ônibus"
+              className="grid h-5 w-5 place-items-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+            >
+              <X size={11} />
+            </button>
+          </div>
+        )}
 
         <button
           type="button"
@@ -471,8 +517,8 @@ export default function App() {
       </Suspense>
 
       <VehicleDialog
-        vehicle={activeVehicle}
-        onClose={() => setSelectedVehicle(null)}
+        vehicle={vehicleOpen ? activeVehicle : null}
+        onClose={() => setVehicleOpen(false)}
         onOpenLine={openLineFromVehicle}
         onShare={shareVehicle}
       />
