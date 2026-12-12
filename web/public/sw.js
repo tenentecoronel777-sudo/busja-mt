@@ -1,5 +1,5 @@
 /* BusJá service worker — shell offline leve, sem cachear API. */
-const CACHE = 'busja-shell-v1.3.0'
+const CACHE = 'busja-shell-v1.3.1'
 
 self.addEventListener('install', () => {
   self.skipWaiting()
@@ -25,7 +25,7 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: 'no-store' })
         .then((response) => {
           const copy = response.clone()
           caches.open(CACHE).then((cache) => cache.put('/', copy))

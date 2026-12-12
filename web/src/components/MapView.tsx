@@ -70,6 +70,33 @@ function StopFocus({ stop, bottomInset }: { stop: Stop | null; bottomInset: numb
   return null
 }
 
+function VehicleFocus({
+  vehicleId,
+  vehicles
+}: {
+  vehicleId: string | null
+  vehicles: Vehicle[]
+}) {
+  const map = useMap()
+  const last = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!vehicleId) {
+      last.current = null
+      return
+    }
+    if (last.current === vehicleId) return
+    const vehicle = vehicles.find((item) => item.id === vehicleId)
+    if (!vehicle) return
+    last.current = vehicleId
+    map.flyTo([vehicle.lat, vehicle.lng], Math.max(map.getZoom(), 14), {
+      duration: 0.7
+    })
+  }, [vehicleId, vehicles, map])
+
+  return null
+}
+
 function UserFocus({
   position,
   bottomInset
@@ -224,7 +251,6 @@ interface BusState {
   angle: number
   fromAngle: number
   targetAngle: number
-  color: string
   label: string
   highlighted: boolean
   selected: boolean
@@ -263,96 +289,56 @@ function drawBus(
   scale: number,
   time: number
 ) {
-  const width = 10 * scale
-  const height = 19 * scale
-  const radius = 3 * scale
+  const radius = (selected ? 5 : highlighted ? 4.2 : 3.2) * scale
 
   context.save()
   context.translate(x, y)
 
   if (selected) {
-    const pulse = (Math.sin(time / 320) + 1) / 2
+    const pulse = (Math.sin(time / 340) + 1) / 2
     context.beginPath()
-    context.arc(0, 0, width * (0.95 + pulse * 0.55), 0, Math.PI * 2)
-    context.fillStyle = `${color}22`
+    context.arc(0, 0, radius + (3.5 + pulse * 4) * scale, 0, Math.PI * 2)
+    context.fillStyle = `${color}1c`
     context.fill()
-    context.strokeStyle = `${color}88`
-    context.lineWidth = Math.max(1, 1.6 * scale)
+    context.strokeStyle = `${color}55`
+    context.lineWidth = Math.max(1, scale)
     context.stroke()
   }
 
-  context.rotate((angle * Math.PI) / 180)
-
-  // Sombra leve, deslocada para dar volume.
-  context.fillStyle = 'rgba(15,23,42,0.22)'
-  roundRect(context, -width / 2 + 0.7, -height / 2 + 1.1, width, height, radius)
-  context.fill()
-
-  // Contorno claro para o ônibus não sumir no mapa.
+  // Anel de contraste: o mínimo para o ponto não sumir no mapa.
+  context.beginPath()
+  context.arc(0, 0, radius + Math.max(1, 1.1 * scale), 0, Math.PI * 2)
   context.fillStyle = halo
-  roundRect(context, -width / 2 - 1.1, -height / 2 - 1.1, width + 2.2, height + 2.2, radius + 1)
   context.fill()
 
+  context.beginPath()
+  context.arc(0, 0, radius, 0, Math.PI * 2)
   context.fillStyle = color
-  roundRect(context, -width / 2, -height / 2, width, height, radius)
   context.fill()
 
-  // Rodas.
-  context.fillStyle = 'rgba(15,23,42,0.75)'
-  roundRect(context, -width / 2 - 0.6, -height / 2 + 2.5, 1.6, height * 0.2, 0.8)
-  context.fill()
-  roundRect(context, width / 2 - 1, -height / 2 + 2.5, 1.6, height * 0.2, 0.8)
-  context.fill()
-  roundRect(context, -width / 2 - 0.6, height / 2 - 2.5 - height * 0.2, 1.6, height * 0.2, 0.8)
-  context.fill()
-  roundRect(context, width / 2 - 1, height / 2 - 2.5 - height * 0.2, 1.6, height * 0.2, 0.8)
-  context.fill()
-
-  // Para-brisa (frente vem primeiro, no eixo negativo).
-  context.fillStyle = 'rgba(226,244,255,0.95)'
-  roundRect(context, -width / 2 + 1.5, -height / 2 + 1.6, width - 3, height * 0.14, 1.2)
-  context.fill()
-
-  // Janelas laterais, duas fileiras.
-  context.fillStyle = 'rgba(255,255,255,0.62)'
-  const windowHeight = height * 0.13
-  roundRect(context, -width / 2 + 1.7, -height * 0.16, width - 3.4, windowHeight, 0.9)
-  context.fill()
-  roundRect(context, -width / 2 + 1.7, height * 0.05, width - 3.4, windowHeight, 0.9)
-  context.fill()
-
-  // Faixa central e faróis.
-  context.strokeStyle = 'rgba(255,255,255,0.35)'
-  context.lineWidth = Math.max(0.6, 0.7 * scale)
-  context.beginPath()
-  context.moveTo(0, -height / 2 + 1.4)
-  context.lineTo(0, height / 2 - 1.4)
-  context.stroke()
-
-  context.fillStyle = 'rgba(255,238,160,0.95)'
-  context.beginPath()
-  context.arc(-width / 2 + 1.7, -height / 2 + 2.6, 0.9 * scale, 0, Math.PI * 2)
-  context.arc(width / 2 - 1.7, -height / 2 + 2.6, 0.9 * scale, 0, Math.PI * 2)
-  context.fill()
-
-  if (highlighted) {
-    context.strokeStyle = '#ffffff'
-    context.lineWidth = 1.4 * scale
-    roundRect(context, -width / 2 - 0.4, -height / 2 - 0.4, width + 0.8, height + 0.8, radius + 0.4)
-    context.stroke()
+  // Sentido: uma ponta discreta, não um ônibus desenhado.
+  if (angle) {
+    context.rotate((angle * Math.PI) / 180)
+    context.beginPath()
+    context.moveTo(0, -radius - 3 * scale)
+    context.lineTo(-1.5 * scale, -radius + 0.2 * scale)
+    context.lineTo(1.5 * scale, -radius + 0.2 * scale)
+    context.closePath()
+    context.fillStyle = color
+    context.fill()
   }
 
   context.restore()
 
-  if ((selected || highlighted) && label) {
-    const fontSize = Math.round(10 * scale)
-    context.font = `800 ${fontSize}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`
+  if (selected && label) {
+    const fontSize = Math.round(9 * scale)
+    context.font = `700 ${fontSize}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`
     const textWidth = context.measureText(label).width
-    const boxWidth = textWidth + 9
-    const boxHeight = fontSize + 5
-    const boxY = y + height / 2 + 4
-    context.fillStyle = color
-    roundRect(context, x - boxWidth / 2, boxY, boxWidth, boxHeight, 5)
+    const boxWidth = textWidth + 8
+    const boxHeight = fontSize + 4
+    const boxY = y + radius + 5
+    context.fillStyle = 'rgba(15,23,42,0.82)'
+    roundRect(context, x - boxWidth / 2, boxY, boxWidth, boxHeight, 3)
     context.fill()
     context.fillStyle = '#ffffff'
     context.textAlign = 'center'
@@ -476,17 +462,17 @@ const BusCanvas = memo(function BusCanvas({
       const roomForRest = Math.max(0, max - highlighted.length)
       const visible = [...rest.slice(0, roomForRest), ...highlighted.slice(0, max)]
 
-      // Rastro atrás dos ônibus, só quando há movimento e o aparelho aguenta.
+      // Rastro: só do ônibus escolhido, para não poluir o mapa.
       if (!low) {
         for (const [, bus] of visible) {
-          if (bus.trail.length < 2) continue
+          if (!bus.selected || bus.trail.length < 2) continue
           drawTrail(
             context,
             bus.trail.map((point) => {
               const projected = map.latLngToContainerPoint([point.lat, point.lng])
               return { x: projected.x, y: projected.y }
             }),
-            bus.color,
+            lineColor(bus.label || 'bus'),
             scale
           )
         }
@@ -495,12 +481,18 @@ const BusCanvas = memo(function BusCanvas({
       hitAreas.current.clear()
       for (const [id, bus] of visible) {
         const point = map.latLngToContainerPoint([bus.lat, bus.lng])
+        const color =
+          bus.selected || bus.highlighted
+            ? lineColor(bus.label || 'bus')
+            : darkMode
+              ? '#cbd5e1'
+              : '#334155'
         drawBus(
           context,
           point.x,
           point.y,
           bus.angle,
-          bus.color,
+          color,
           halo,
           bus.highlighted,
           bus.selected,
@@ -586,7 +578,6 @@ const BusCanvas = memo(function BusCanvas({
         previous.fromAngle = previous.angle
         previous.targetAngle = vehicle.angulo ?? previous.angle
         previous.angle = previous.fromAngle
-        previous.color = lineColor(vehicle.linhaNumero || vehicle.linhaId || 'bus')
         previous.label = vehicle.linhaNumero || ''
         previous.highlighted = highlighted
         previous.selected = selected
@@ -603,7 +594,6 @@ const BusCanvas = memo(function BusCanvas({
           angle: vehicle.angulo ?? 0,
           fromAngle: vehicle.angulo ?? 0,
           targetAngle: vehicle.angulo ?? 0,
-          color: lineColor(vehicle.linhaNumero || vehicle.linhaId || 'bus'),
           label: vehicle.linhaNumero || '',
           highlighted,
           selected,
@@ -723,6 +713,8 @@ export const MapView = memo(function MapView({
         onSelectVehicle={onSelectVehicle}
       />
       <UserLayer position={userPosition} lite={lite} />
+
+      <VehicleFocus vehicleId={selectedVehicleId} vehicles={vehicles} />
 
       <RouteFocus
         route={route}
