@@ -460,8 +460,10 @@ const BusCanvas = memo(function BusCanvas({
       context.setTransform(ratio, 0, 0, ratio, 0, 0)
       context.clearRect(0, 0, size.x, size.y)
 
-      const all = [...buses.current.entries()].filter(([, bus]) =>
-        bounds.contains([bus.lat, bus.lng])
+      // Com um ônibus escolhido, o mapa mostra só ele.
+      const onlySelected = propsRef.current.selectedVehicleId
+      const all = [...buses.current.entries()].filter(
+        ([, bus]) => bounds.contains([bus.lat, bus.lng]) && (!onlySelected || bus.selected)
       )
       const highlighted = all.filter(([, bus]) => bus.highlighted)
       const rest = all
