@@ -59,11 +59,11 @@ function fakeService(overrides: Partial<Record<keyof BusService, unknown>> = {})
       trajetos: 2,
       fonte: 'teste',
       cidade: 'Cuiabá',
-      versao: '1.2.0',
+      versao: '1.3.0',
       ultimoErro: null
     })),
     getDonation: vi.fn(() => getDonationInfo()),
-    getVersion: vi.fn(() => ({ name: 'BusJá', version: '1.2.0' }))
+    getVersion: vi.fn(() => ({ name: 'BusJá', version: '1.3.0' }))
   }
   return { ...base, ...overrides } as unknown as BusService
 }
@@ -74,7 +74,7 @@ describe('API v1', () => {
   it('responde healthz', async () => {
     const response = await request(appFor()).get('/healthz')
     expect(response.status).toBe(200)
-    expect(response.body).toMatchObject({ ok: true, version: '1.2.0' })
+    expect(response.body).toMatchObject({ ok: true, version: '1.3.0' })
   })
 
   it('lista linhas', async () => {
@@ -152,7 +152,7 @@ describe('API v1', () => {
     const donation = await request(app).get('/api/v1/donation')
     expect(donation.body.enabled).toBe(true)
     const version = await request(app).get('/api/v1/version')
-    expect(version.body.version).toBe('1.2.0')
+    expect(version.body.version).toBe('1.3.0')
   })
 })
 

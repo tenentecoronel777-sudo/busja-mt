@@ -1,5 +1,5 @@
 import * as L from 'leaflet'
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import {
   CircleMarker,
   MapContainer,
@@ -15,12 +15,9 @@ import { directionColor, lineColor } from '../lib/colors'
 import type { RouteResult, Stop, Vehicle } from '../lib/types'
 
 const CENTER: [number, number] = [-15.601, -56.0974]
-const LIGHT_TILES =
-  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'
-const DARK_TILES =
-  'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'
-const ATTRIBUTION =
-  'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'
+const LIGHT_TILES = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'
+const DARK_TILES = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>'
 
 const escapeHtml = (value: string): string =>
   value.replace(/[&<>"']/g, (character) => {
@@ -88,18 +85,6 @@ function StopFocus({ stop, bottomInset }: { stop: Stop | null; bottomInset: numb
   return null
 }
 
-function ZoomWatcher({ onZoom }: { onZoom: (zoom: number) => void }) {
-  const map = useMapEvents({
-    zoomend: () => onZoom(map.getZoom())
-  })
-
-  useEffect(() => {
-    onZoom(map.getZoom())
-  }, [map, onZoom])
-
-  return null
-}
-
 function UserFocus({
   position,
   bottomInset
@@ -123,65 +108,45 @@ function UserFocus({
   return null
 }
 
-export interface MapViewProps {
-  vehicles: Vehicle[]
-  route: RouteResult | null
-  selectedLineId: string | null
-  selectedLineNumero: string | null
-  stops: Stop[]
-  selectedStop: Stop | null
-  focusDirectionIndex: number | null
-  userPosition: { lat: number; lng: number } | null
-  dark: boolean
-  isDesktop: boolean
-  bottomInset: number
-  onSelectVehicle: (vehicle: Vehicle) => void
-  onSelectStop: (stop: Stop) => void
-}
-
-export function MapView({
-  vehicles,
+const RouteLayer = memo(function RouteLayer({
   route,
-  selectedLineId,
-  selectedLineNumero,
-  stops,
-  selectedStop,
-  focusDirectionIndex,
-  userPosition,
-  dark,
-  isDesktop,
-  bottomInset,
-  onSelectVehicle,
+  lite
+}: {
+  route: RouteResult | null
+  lite: boolean
+}) {
+  if (!route) return null
+  return (
+    <>
+      {route.directions.map((direction, index) => {
+        const color = directionColor(route.line.numero, index)
+        return (
+          <Polyline
+            key={direction.id}
+            positions={direction.path}
+            pathOptions={{
+              color,
+              weight: lite ? 4 : 5,
+              opacity: 0.95,
+              lineCap: 'round',
+              lineJoin: 'round'
+            }}
+          />
+        )
+      })}
+    </>
+  )
+})
+
+const RouteStopsLayer = memo(function RouteStopsLayer({
+  route,
+  lite,
   onSelectStop
-}: MapViewProps) {
-  const iconCache = useRef(new Map<string, L.DivIcon>())
-  const [zoom, setZoom] = useState(12)
-
-  const iconFor = (
-    label: string,
-    color: string,
-    selected: boolean,
-    dimmed: boolean,
-    mini: boolean
-  ) => {
-    const key = `${label}|${color}|${selected}|${dimmed}|${mini}`
-    const cached = iconCache.current.get(key)
-    if (cached) return cached
-
-    const icon = L.divIcon({
-      className: 'bus-pin-wrapper',
-      html: `<div class="bus-pin ${mini ? 'bus-pin--mini' : ''} ${
-        selected ? 'bus-pin--selected' : ''
-      } ${dimmed ? 'bus-pin--dimmed' : ''}" style="--pin:${color}">${
-        mini ? '' : escapeHtml(label)
-      }</div>`,
-      iconSize: [0, 0],
-      iconAnchor: [0, 0]
-    })
-    iconCache.current.set(key, icon)
-    return icon
-  }
-
+}: {
+  route: RouteResult | null
+  lite: boolean
+  onSelectStop: (stop: Stop) => void
+}) {
   const routeStops = useMemo(() => {
     const unique = new Map<string, { id: string; nome: string; lat: number; lng: number }>()
     for (const direction of route?.directions ?? []) {
@@ -190,55 +155,10 @@ export function MapView({
     return [...unique.values()]
   }, [route])
 
-  const routeColor = route ? lineColor(route.line.numero) : '#03a2ef'
+  const color = route ? lineColor(route.line.numero) : '#03a2ef'
 
   return (
-    <MapContainer
-      center={CENTER}
-      zoom={12}
-      minZoom={10}
-      maxZoom={18}
-      zoomControl={false}
-      className="h-full w-full"
-      scrollWheelZoom
-    >
-      <TileLayer
-        key={dark ? 'dark' : 'light'}
-        url={dark ? DARK_TILES : LIGHT_TILES}
-        attribution={ATTRIBUTION}
-        maxNativeZoom={16}
-      />
-
-      <ZoomControl position="topright" />
-
-      {route?.directions.map((direction, index) => {
-        const color = directionColor(route.line.numero, index)
-        return (
-          <Fragment key={direction.id}>
-            <Polyline
-              positions={direction.path}
-              pathOptions={{
-                color: dark ? '#0f172a' : '#ffffff',
-                weight: 9,
-                opacity: 0.9,
-                lineCap: 'round',
-                lineJoin: 'round'
-              }}
-            />
-            <Polyline
-              positions={direction.path}
-              pathOptions={{
-                color,
-                weight: 5,
-                opacity: 0.95,
-                lineCap: 'round',
-                lineJoin: 'round'
-              }}
-            />
-          </Fragment>
-        )
-      })}
-
+    <>
       {routeStops.map((stop) => (
         <CircleMarker
           key={`route-stop-${stop.id}`}
@@ -247,7 +167,7 @@ export function MapView({
           pathOptions={{
             color: '#ffffff',
             weight: 1.5,
-            fillColor: routeColor,
+            fillColor: color,
             fillOpacity: 1
           }}
           eventHandlers={{
@@ -262,12 +182,28 @@ export function MapView({
               })
           }}
         >
-          <Tooltip direction="top" offset={[0, -6]} opacity={1}>
-            {stop.nome}
-          </Tooltip>
+          {!lite && (
+            <Tooltip direction="top" offset={[0, -6]} opacity={1}>
+              {stop.nome}
+            </Tooltip>
+          )}
         </CircleMarker>
       ))}
+    </>
+  )
+})
 
+const StopsLayer = memo(function StopsLayer({
+  stops,
+  lite,
+  onSelectStop
+}: {
+  stops: Stop[]
+  lite: boolean
+  onSelectStop: (stop: Stop) => void
+}) {
+  return (
+    <>
       {stops.map((stop) =>
         Number.isFinite(stop.lat) && Number.isFinite(stop.lng) ? (
           <CircleMarker
@@ -282,58 +218,224 @@ export function MapView({
             }}
             eventHandlers={{ click: () => onSelectStop(stop) }}
           >
-            <Tooltip direction="top" offset={[0, -6]} opacity={1}>
-              {stop.nome}
-              {Number.isFinite(stop.distancia) ? ` · ${stop.distancia} m` : ''}
-            </Tooltip>
+            {!lite && (
+              <Tooltip direction="top" offset={[0, -6]} opacity={1}>
+                {stop.nome}
+                {Number.isFinite(stop.distancia) ? ` · ${stop.distancia} m` : ''}
+              </Tooltip>
+            )}
           </CircleMarker>
         ) : null
       )}
+    </>
+  )
+})
 
-      {vehicles.map((vehicle) => {
-        const focused =
-          !selectedLineId ||
-          vehicle.linhaId === selectedLineId ||
-          vehicle.linhaNumero === selectedLineNumero
-        const highlighted = focused && Boolean(selectedLineId)
+const VehiclesLayer = memo(function VehiclesLayer({
+  vehicles,
+  selectedLineId,
+  selectedLineNumero,
+  lite,
+  onSelectVehicle
+}: {
+  vehicles: Vehicle[]
+  selectedLineId: string | null
+  selectedLineNumero: string | null
+  lite: boolean
+  onSelectVehicle: (vehicle: Vehicle) => void
+}) {
+  const [zoom, setZoom] = useState(12)
+  const iconCache = useRef(new Map<string, L.DivIcon>())
+  const map = useMap()
+  useMapEvents({ zoomend: (event) => setZoom((event.target as L.Map).getZoom()) })
+  useEffect(() => setZoom(map.getZoom()), [map])
+
+  const iconFor = (label: string, color: string, selected: boolean, mini: boolean) => {
+    const key = `${label}|${color}|${selected}|${mini}`
+    const cached = iconCache.current.get(key)
+    if (cached) return cached
+    if (iconCache.current.size > 200) iconCache.current.clear()
+    const icon = L.divIcon({
+      className: 'bus-pin-wrapper',
+      html: `<div class="bus-pin ${mini ? 'bus-pin--mini' : ''} ${
+        selected ? 'bus-pin--selected' : ''
+      }" style="--pin:${color}">${mini ? '' : escapeHtml(label)}</div>`,
+      iconSize: [0, 0],
+      iconAnchor: [0, 0]
+    })
+    iconCache.current.set(key, icon)
+    return icon
+  }
+
+  const { focused, others } = useMemo(() => {
+    const hasSelection = Boolean(selectedLineId || selectedLineNumero)
+    const focusedList: Vehicle[] = []
+    const otherList: Vehicle[] = []
+    for (const vehicle of vehicles) {
+      const isFocused =
+        !hasSelection ||
+        vehicle.linhaId === selectedLineId ||
+        vehicle.linhaNumero === selectedLineNumero
+      if (isFocused) focusedList.push(vehicle)
+      else otherList.push(vehicle)
+    }
+    return {
+      focused: focusedList.slice(0, lite ? 40 : 120),
+      others: otherList.slice(0, lite ? 90 : 300)
+    }
+  }, [vehicles, selectedLineId, selectedLineNumero, lite])
+
+  const showLabels = !lite && zoom >= 13
+
+  return (
+    <>
+      {others.map((vehicle) => (
+        <CircleMarker
+          key={vehicle.id}
+          center={[vehicle.lat, vehicle.lng]}
+          radius={zoom >= 14 ? 5 : 4}
+          pathOptions={{
+            color: '#ffffff',
+            weight: 1,
+            fillColor: lineColor(vehicle.linhaNumero || vehicle.linhaId || 'bus'),
+            fillOpacity: 0.9
+          }}
+          eventHandlers={{ click: () => onSelectVehicle(vehicle) }}
+        />
+      ))}
+      {focused.map((vehicle) => {
+        const highlighted = Boolean(selectedLineId || selectedLineNumero)
         const color = lineColor(vehicle.linhaNumero || vehicle.linhaId || 'bus')
+        if (!showLabels && !highlighted) {
+          return (
+            <CircleMarker
+              key={vehicle.id}
+              center={[vehicle.lat, vehicle.lng]}
+              radius={5}
+              pathOptions={{
+                color: '#ffffff',
+                weight: 1.5,
+                fillColor: color,
+                fillOpacity: 1
+              }}
+              eventHandlers={{ click: () => onSelectVehicle(vehicle) }}
+            />
+          )
+        }
         return (
           <Marker
             key={vehicle.id}
             position={[vehicle.lat, vehicle.lng]}
-            icon={iconFor(
-              vehicle.linhaNumero || '—',
-              color,
-              highlighted,
-              !focused,
-              zoom < 13 && !highlighted
-            )}
-            zIndexOffset={focused && selectedLineId ? 500 : 0}
-            eventHandlers={{
-              click: () => onSelectVehicle(vehicle)
-            }}
+            icon={iconFor(vehicle.linhaNumero || '—', color, highlighted, zoom < 12 && !highlighted)}
+            zIndexOffset={highlighted ? 500 : 0}
+            eventHandlers={{ click: () => onSelectVehicle(vehicle) }}
           />
         )
       })}
+    </>
+  )
+})
 
-      {userPosition && (
-        <CircleMarker
-          center={[userPosition.lat, userPosition.lng]}
-          radius={7}
-          pathOptions={{
-            color: '#ffffff',
-            weight: 3,
-            fillColor: '#2563eb',
-            fillOpacity: 1
-          }}
-        >
-          <Tooltip permanent direction="top" offset={[0, -8]} opacity={1}>
-            Você
-          </Tooltip>
-        </CircleMarker>
+const UserLayer = memo(function UserLayer({
+  position,
+  lite
+}: {
+  position: { lat: number; lng: number } | null
+  lite: boolean
+}) {
+  if (!position) return null
+  return (
+    <CircleMarker
+      center={[position.lat, position.lng]}
+      radius={7}
+      pathOptions={{
+        color: '#ffffff',
+        weight: 3,
+        fillColor: '#2563eb',
+        fillOpacity: 1
+      }}
+    >
+      {!lite && (
+        <Tooltip permanent direction="top" offset={[0, -8]} opacity={1}>
+          Você
+        </Tooltip>
       )}
+    </CircleMarker>
+  )
+})
 
-      <ZoomWatcher onZoom={setZoom} />
+export interface MapViewProps {
+  vehicles: Vehicle[]
+  route: RouteResult | null
+  selectedLineId: string | null
+  selectedLineNumero: string | null
+  stops: Stop[]
+  selectedStop: Stop | null
+  focusDirectionIndex: number | null
+  userPosition: { lat: number; lng: number } | null
+  dark: boolean
+  isDesktop: boolean
+  lite: boolean
+  bottomInset: number
+  onSelectVehicle: (vehicle: Vehicle) => void
+  onSelectStop: (stop: Stop) => void
+}
+
+export const MapView = memo(function MapView({
+  vehicles,
+  route,
+  selectedLineId,
+  selectedLineNumero,
+  stops,
+  selectedStop,
+  focusDirectionIndex,
+  userPosition,
+  dark,
+  isDesktop,
+  lite,
+  bottomInset,
+  onSelectVehicle,
+  onSelectStop
+}: MapViewProps) {
+  return (
+    <MapContainer
+      center={CENTER}
+      zoom={12}
+      minZoom={10}
+      maxZoom={18}
+      zoomControl={false}
+      className="h-full w-full"
+      preferCanvas
+      zoomAnimation={!lite}
+      fadeAnimation={!lite}
+      markerZoomAnimation={!lite}
+      inertia={!lite}
+      scrollWheelZoom
+    >
+      <TileLayer
+        key={dark ? 'dark' : 'light'}
+        url={dark ? DARK_TILES : LIGHT_TILES}
+        attribution={ATTRIBUTION}
+        maxNativeZoom={18}
+        updateWhenIdle
+        keepBuffer={lite ? 1 : 2}
+        detectRetina={!lite}
+      />
+
+      <ZoomControl position="topright" />
+
+      <RouteLayer route={route} lite={lite} />
+      <RouteStopsLayer route={route} lite={lite} onSelectStop={onSelectStop} />
+      <StopsLayer stops={stops} lite={lite} onSelectStop={onSelectStop} />
+      <VehiclesLayer
+        vehicles={vehicles}
+        selectedLineId={selectedLineId}
+        selectedLineNumero={selectedLineNumero}
+        lite={lite}
+        onSelectVehicle={onSelectVehicle}
+      />
+      <UserLayer position={userPosition} lite={lite} />
+
       <RouteFocus
         route={route}
         focusDirectionIndex={focusDirectionIndex}
@@ -344,4 +446,4 @@ export function MapView({
       <UserFocus position={userPosition} bottomInset={bottomInset} />
     </MapContainer>
   )
-}
+})

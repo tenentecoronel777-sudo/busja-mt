@@ -1,23 +1,31 @@
-# BusJá 1.2 — ônibus em tempo real (Cuiabá / Várzea Grande)
+# BusJá 1.3 — ônibus em tempo real (Cuiabá / Várzea Grande)
 
-Site gratuito e sem anúncios: mapa ao vivo, busca de linhas e paradas, itinerário no mapa e previsão de chegada com dados reais da frota de Cuiabá e Várzea Grande.
+Site gratuito e sem anúncios: mapa ao vivo, busca de linhas e paradas, itinerário no mapa e previsão de chegada com dados da frota de Cuiabá e Várzea Grande.
 
 - **Site:** https://busja-mt.onrender.com
-- **Versão:** 1.2.0 (Fase 1)
-- **Fonte dos dados:** telemetria pública em `pontoos.com.br` / `api.pontoos.com.br`
+- **Versão:** 1.3.0
+- **Fonte dos dados:** GTFS e GPS da frota MTU/Cittati, servidos por `mapamtu.hopto.org`
 
-## Funcionalidades da Fase 1
+## Novidades da 1.3
 
-- **Mapa ao vivo** (Leaflet) com ônibus atualizados a cada 10 segundos.
+- **Nova fonte de dados**: saiu a telemetria do `pontoos.com.br`; entrou o GTFS oficial (Cittati) e o GPS ao vivo da frota MTU.
+- **Mais informação por veículo**: linha, sentido, `tripId`, atraso, próximo ponto, rumo e velocidade.
+- **Horários programados**: o GTFS permite previsão por tabela quando não há GPS.
+- **Celular fraco**: carregamento dividido em partes, mapa sob demanda, marcadores em canvas, modo leve automático e polling adaptativo.
+- **Mapa mais leve**: tiles CARTO, sem retina em modo leve, sem animações e com menos marcadores.
+
+## Funcionalidades
+
+- **Mapa ao vivo** (Leaflet) com ônibus atualizados a cada 10 s (20 s em modo leve).
 - **Layout responsivo mobile-first**: gaveta arrastável no celular e painel lateral no PC.
 - **Busca de linhas e paradas**, com detalhes, itinerário e sentidos (ida/volta) em duas cores.
-- **Previsão de chegada** por parada: horário da telemetria quando disponível e estimativa geométrica como alternativa, sem inventar dados.
-- **Status honesto**: online/atrasado/offline e aviso “dados de X minutos atrás” quando a API falha, mantendo a última posição conhecida.
-- **Tema claro e escuro**, mapa minimalista com tiles Esri.
+- **Previsão de chegada** por parada, usando GPS quando disponível e a tabela do GTFS como alternativa, sem inventar dados.
+- **Status honesto**: online/atrasado/offline e aviso “dados de X minutos atrás” quando a fonte falha, mantendo a última posição conhecida.
+- **Tema claro e escuro**, mapa minimalista com tiles CARTO.
 - **PWA instalável** (manifest, service worker, ícones) com shell offline.
 - **Sobre** com versão, fonte dos dados, aviso de projeto não oficial e créditos.
 - **Doação voluntária por Pix** com QR Code local e payload validado.
-- **API v1** em `/api/v1` mantendo os endpoints antigos por compatibilidade.
+- **API v1** em `/api/v1`, mantendo os endpoints antigos por compatibilidade.
 
 ## Stack
 
@@ -31,17 +39,16 @@ Site gratuito e sem anúncios: mapa ao vivo, busca de linhas e paradas, itinerá
 server/src/
   app.ts          rotas da API v1, compatibilidade e segurança
   service.ts      linhas, trajetos, veículos, paradas, chegadas e status
-  feed.ts         normalização do feed da pontoos
+  upstream.ts     cliente da fonte MTU/Cittati, normalização e cache
   cache.ts        cache com stale-if-error
-  eta.ts          estimativa e formatação de chegada
-  polyline.ts     decodificação de trajetos
+  eta.ts          formatação e estimativa de chegada
   donation.ts     payload Pix com CRC-16
   config.ts       constantes, URLs e versão
   types.ts        tipos compartilhados
 web/src/
   App.tsx         estado central, queries e composição do layout
   components/     mapa, painel, gaveta, busca, detalhes, Sobre e Pix
-  hooks/          geolocalização e tema
+  hooks/          geolocalização, tema e detecção de celular fraco
   lib/            cliente da API, formatação e tipos
   styles.css      tokens, Tailwind, mapa e marcadores
 server/tests/     testes do back-end
@@ -63,12 +70,19 @@ npm start       # serve a build em :4173 (após npm run build)
 
 A build do Vite é servida pelo próprio Express, então um único serviço atende site e API.
 
+Variáveis opcionais:
+
+- `PORT` e `HOST`: endereço do servidor.
+- `UPSTREAM_URL`: base da fonte de dados (padrão `https://mapamtu.hopto.org/api`).
+- `APP_VERSION`: versão exibida pela API.
+
 ## API
 
 Endpoints novos:
 
 ```
 GET /healthz
+GET /api/v1/version
 GET /api/v1/status
 GET /api/v1/lines?q=
 GET /api/v1/lines/:id
@@ -90,10 +104,10 @@ O deploy é feito no Render a partir da branch `main`:
 - Start: `npm start`
 - Health check: `/healthz`
 
-Não há variáveis de ambiente obrigatórias (`PORT` é fornecida pelo Render).
+`PORT` é fornecida pelo Render. Não há variáveis de ambiente obrigatórias.
 
 ## Fonte dos dados e avisos
 
-Os dados vêm da telemetria pública da frota (MTU) por meio do coletor aberto `pontoos.com.br`, sem credenciais. Todo o processamento, os cálculos de chegada, a interface e o mapa são deste projeto. As balizas do mapa são da Esri.
+Os dados vêm do GTFS e do GPS da frota de transporte coletivo de Cuiabá e Várzea Grande, publicados pelo sistema MTU/Cittati e acessados por meio do serviço aberto `mapamtu.hopto.org`. Todo o processamento, os cálculos de chegada, a interface e o mapa são deste projeto. Os tiles do mapa são do OpenStreetMap/CARTO.
 
 Projeto **não oficial**, sem vínculo com prefeituras ou empresas de transporte. As previsões são estimativas e podem variar. Não use o site para decisões de segurança.

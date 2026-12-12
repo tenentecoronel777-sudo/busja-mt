@@ -299,7 +299,7 @@ export function Panel(props: PanelProps) {
       {isDesktop && (
         <footer className="safe-bottom shrink-0 border-t border-slate-100 px-5 py-3 dark:border-slate-800">
           <div className="flex items-center justify-between text-[10px] font-medium text-slate-400">
-            <span>v{version} · dados: pontoos.com.br</span>
+            <span>v{version} · dados: MTU/Cittati</span>
             <div className="flex items-center gap-2">
               <button
                 type="button"

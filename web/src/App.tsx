@@ -1,20 +1,44 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { LocateFixed, Loader2 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AboutDialog } from './components/AboutDialog'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { BottomSheet, sheetFraction, type SheetSnap } from './components/BottomSheet'
-import { DonationDialog } from './components/DonationDialog'
-import { MapView } from './components/MapView'
 import { Panel, type PanelProps, type PanelTab } from './components/Panel'
 import { useDebounced } from './hooks/useDebounced'
 import { useGeolocation } from './hooks/useGeolocation'
+import { useLowEnd } from './hooks/useLowEnd'
 import { useMediaQuery } from './hooks/useMediaQuery'
 import { useNow } from './hooks/useNow'
 import { useTheme } from './hooks/useTheme'
 import { api } from './lib/api'
 import type { Line, Stop, Vehicle } from './lib/types'
 
+const MapView = lazy(() =>
+  import('./components/MapView').then((module) => ({ default: module.MapView }))
+)
+const AboutDialog = lazy(() =>
+  import('./components/AboutDialog').then((module) => ({ default: module.AboutDialog }))
+)
+const DonationDialog = lazy(() =>
+  import('./components/DonationDialog').then((module) => ({ default: module.DonationDialog }))
+)
+
 const DEFAULT_TITLE = 'BusJá — ônibus de Cuiabá em tempo real'
+
+function LocateIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v3M12 19v3M2 12h3M19 12h3" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function SpinnerIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden>
+      <path d="M12 3a9 9 0 1 0 9 9" strokeLinecap="round" />
+    </svg>
+  )
+}
 
 export default function App() {
   const [query, setQuery] = useState('')
@@ -26,7 +50,8 @@ export default function App() {
   const [aboutOpen, setAboutOpen] = useState(false)
   const [donationOpen, setDonationOpen] = useState(false)
 
-  const debouncedQuery = useDebounced(query, 260)
+  const lite = useLowEnd()
+  const debouncedQuery = useDebounced(query, lite ? 420 : 260)
   const isDesktop = useMediaQuery('(min-width: 1024px)')
   const theme = useTheme()
   const geo = useGeolocation()
@@ -36,13 +61,13 @@ export default function App() {
     queryKey: ['lines', debouncedQuery],
     queryFn: ({ signal }) => api.lines(debouncedQuery, signal),
     placeholderData: keepPreviousData,
-    refetchInterval: 30_000
+    refetchInterval: lite ? 60_000 : 30_000
   })
 
   const vehiclesQuery = useQuery({
     queryKey: ['vehicles'],
     queryFn: ({ signal }) => api.vehicles('', signal),
-    refetchInterval: 10_000
+    refetchInterval: lite ? 20_000 : 10_000
   })
 
   const lineId = selectedLine?.id ?? ''
@@ -58,7 +83,7 @@ export default function App() {
     queryKey: ['arrivals', stopId],
     queryFn: ({ signal }) => api.arrivals(stopId, 8, signal),
     enabled: stopId.length > 0,
-    refetchInterval: 15_000
+    refetchInterval: lite ? 30_000 : 15_000
   })
 
   const wantsStops = tab === 'stops' && (debouncedQuery.trim().length >= 2 || geo.status === 'ready')
@@ -82,7 +107,7 @@ export default function App() {
   const statusQuery = useQuery({
     queryKey: ['status'],
     queryFn: ({ signal }) => api.status(signal),
-    refetchInterval: 20_000
+    refetchInterval: lite ? 60_000 : 20_000
   })
 
   const vehicles = useMemo(() => vehiclesQuery.data ?? [], [vehiclesQuery.data])
@@ -216,7 +241,7 @@ export default function App() {
     status: statusQuery.data,
     offline,
     now,
-    version: statusQuery.data?.versao ?? '1.2.0',
+    version: statusQuery.data?.versao ?? '1.3.0',
     dark: theme.dark,
     onToggleTheme: theme.toggle,
     onOpenAbout: () => setAboutOpen(true),
@@ -237,21 +262,24 @@ export default function App() {
       )}
 
       <main className="relative min-w-0 flex-1 overflow-hidden">
-        <MapView
-          vehicles={vehicles}
-          route={routeQuery.data ?? null}
-          selectedLineId={selectedLine?.id ?? null}
-          selectedLineNumero={selectedLine?.numero ?? null}
-          stops={stops}
-          selectedStop={selectedStop}
-          focusDirectionIndex={focusDirectionIndex}
-          userPosition={userPosition}
-          dark={theme.dark}
-          isDesktop={isDesktop}
-          bottomInset={isDesktop ? 0 : sheetFraction(sheetSnap)}
-          onSelectVehicle={selectVehicle}
-          onSelectStop={selectStop}
-        />
+        <Suspense fallback={<div className="h-full w-full bg-slate-100 dark:bg-slate-950" />}>
+          <MapView
+            vehicles={vehicles}
+            route={routeQuery.data ?? null}
+            selectedLineId={selectedLine?.id ?? null}
+            selectedLineNumero={selectedLine?.numero ?? null}
+            stops={stops}
+            selectedStop={selectedStop}
+            focusDirectionIndex={focusDirectionIndex}
+            userPosition={userPosition}
+            dark={theme.dark}
+            isDesktop={isDesktop}
+            lite={lite}
+            bottomInset={isDesktop ? 0 : sheetFraction(sheetSnap)}
+            onSelectVehicle={selectVehicle}
+            onSelectStop={selectStop}
+          />
+        </Suspense>
 
         <button
           type="button"
@@ -261,9 +289,11 @@ export default function App() {
           className="absolute right-3 top-24 z-[900] grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-soft transition hover:border-brand-300 hover:text-brand-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-brand-500 dark:hover:text-brand-300 lg:bottom-6 lg:right-4 lg:top-auto"
         >
           {geo.status === 'loading' ? (
-            <Loader2 size={18} className="animate-spin" />
+            <span className="animate-spin">
+              <SpinnerIcon />
+            </span>
           ) : (
-            <LocateFixed size={18} />
+            <LocateIcon />
           )}
         </button>
 
@@ -274,13 +304,15 @@ export default function App() {
         )}
       </main>
 
-      <AboutDialog
-        open={aboutOpen}
-        onClose={() => setAboutOpen(false)}
-        version={panelProps.version}
-        onOpenDonation={() => setDonationOpen(true)}
-      />
-      <DonationDialog open={donationOpen} onClose={() => setDonationOpen(false)} />
+      <Suspense fallback={null}>
+        <AboutDialog
+          open={aboutOpen}
+          onClose={() => setAboutOpen(false)}
+          version={panelProps.version}
+          onOpenDonation={() => setDonationOpen(true)}
+        />
+        <DonationDialog open={donationOpen} onClose={() => setDonationOpen(false)} />
+      </Suspense>
     </div>
   )
 }

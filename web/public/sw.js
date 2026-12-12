@@ -1,5 +1,5 @@
 /* BusJá service worker — shell offline leve, sem cachear API. */
-const CACHE = 'busja-shell-v1.2.0'
+const CACHE = 'busja-shell-v1.3.0'
 
 self.addEventListener('install', () => {
   self.skipWaiting()

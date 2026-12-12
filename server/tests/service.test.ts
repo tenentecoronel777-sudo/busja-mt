@@ -3,83 +3,157 @@ import { createService } from '../src/service.js'
 
 const T0 = Date.parse('2026-12-03T15:00:00Z')
 
-function encodePolyline(points: Array<[number, number]>): string {
-  let lastLat = 0
-  let lastLng = 0
-  let output = ''
-  const encodeValue = (value: number) => {
-    let current = value < 0 ? ~(value << 1) : value << 1
-    let encoded = ''
-    while (current >= 0x20) {
-      encoded += String.fromCharCode((0x20 | (current & 0x1f)) + 63)
-      current >>= 5
+const routes = [
+  { id: '1', short: '024', long: 'Tijucal', color: null, textColor: null, type: 3 },
+  { id: '2', short: '101', long: 'Centro', color: null, textColor: null, type: 3 }
+]
+
+const stops = [
+  {
+    id: '10',
+    name: 'Ponto A',
+    code: 'ESTAÇÃO',
+    lat: -15.6,
+    lon: -56.1,
+    routes: [{ id: '1', short: '024', long: 'Tijucal', color: null, textColor: null, type: 3 }]
+  },
+  {
+    id: '11',
+    name: 'Ponto B',
+    code: '',
+    lat: -15.61,
+    lon: -56.11,
+    routes: [{ id: '1', short: '024', long: 'Tijucal', color: null, textColor: null, type: 3 }]
+  }
+]
+
+const routeDetail = {
+  ...routes[0],
+  empresa: { id: 'cmt', nome: 'CMT', cor: '#1F3D99', logo: null },
+  directions: [
+    {
+      dir: 0,
+      patterns: [
+        {
+          id: 56,
+          dir: 0,
+          headsign: 'Centro',
+          trips: 10,
+          stops,
+          shape: [
+            [-15.6, -56.1],
+            [-15.61, -56.11]
+          ]
+        }
+      ]
+    },
+    {
+      dir: 1,
+      patterns: [
+        {
+          id: 57,
+          dir: 1,
+          headsign: 'Tijucal',
+          trips: 10,
+          stops: [...stops].reverse(),
+          shape: [
+            [-15.61, -56.11],
+            [-15.6, -56.1]
+          ]
+        }
+      ]
     }
-    return encoded + String.fromCharCode(current + 63)
-  }
-  for (const [lat, lng] of points) {
-    const latE = Math.round(lat * 1e5)
-    const lngE = Math.round(lng * 1e5)
-    output += encodeValue(latE - lastLat) + encodeValue(lngE - lastLng)
-    lastLat = latE
-    lastLng = lngE
-  }
-  return output
-}
-
-const path = encodePolyline([
-  [-15.6, -56.1],
-  [-15.61, -56.11]
-])
-
-const rawNetwork = {
-  builtAt: '2026-12-01',
-  lines: [
-    [1, '024', 'Tijucal'],
-    [2, '101', 'Centro']
-  ],
-  stops: [
-    [10, 'Ponto A', '-15.6', '-56.1', 'Cuiabá'],
-    [11, 'Ponto B', '-15.61', '-56.11', 'Várzea Grande']
-  ],
-  trajetos: [
-    { id: 't1', l: 0, s: 'ida', p: [0, 1], d: [0, 1000], len: 1000, min: 30, headsign: 'Centro', poly: path },
-    { id: 't2', l: 0, s: 'volta', p: [1, 0], d: [0, 1000], len: 1000, min: 30, headsign: 'Tijucal', poly: path }
   ]
 }
 
-const rawVehicles = {
-  geradoEm: '2026-12-03T12:00:00Z',
-  data: [
+const vehicles = {
+  updatedAt: '2026-12-03T15:00:00Z',
+  error: null,
+  vehicles: [
     {
       id: 'v1',
-      prefixoVeiculo: '1234',
-      gps: { latitude: '-15.6', longitude: '-56.1' },
-      ignicao: 1,
-      velocidadeAtual: 25,
-      sinotico: {
-        idLinha: 1,
-        numeroLinha: '024',
-        nomeLinha: 'Tijucal',
-        idTrajeto: 't1',
-        percentTrajeto: '10',
-        previsoesPontosParada: { 10: 300000 }
-      }
+      label: '1234',
+      lat: -15.6,
+      lon: -56.1,
+      bearing: 90,
+      speed: 25,
+      tripId: 'trip-1',
+      routeId: '1',
+      dir: 0,
+      ts: 1797000000,
+      headsign: 'Centro',
+      patternId: 56,
+      nextStop: 'Avenida A',
+      delay: 0,
+      empresa: { id: 'cmt', nome: 'CMT', cor: '#1F3D99', logo: null },
+      route: routes[0]
     },
     {
       id: 'v2',
-      prefixoVeiculo: '5678',
-      gps: { latitude: '-15.605', longitude: '-56.105' },
-      ignicao: 1,
-      sinotico: { idLinha: 2, numeroLinha: '101', nomeLinha: 'Centro' }
+      label: '5678',
+      lat: -15.605,
+      lon: -56.105,
+      bearing: null,
+      speed: null,
+      tripId: null,
+      routeId: '2',
+      dir: 0,
+      ts: null,
+      headsign: null,
+      patternId: null,
+      nextStop: null,
+      delay: null,
+      empresa: null,
+      route: routes[1]
     }
   ]
+}
+
+const arrivals = {
+  stop: { id: '10', name: 'Ponto A', code: 'ESTAÇÃO', lat: -15.6, lon: -56.1 },
+  now: '12:00',
+  realtimeOk: true,
+  arrivals: [
+    {
+      route: routes[0],
+      headsign: 'Centro',
+      patternId: 56,
+      next: [
+        {
+          secs: 43800,
+          sched: 43800,
+          realtime: true,
+          vehicle: '1234',
+          tripId: 'trip-1',
+          time: '12:05',
+          minutes: 5
+        }
+      ]
+    }
+  ]
+}
+
+const status = {
+  gtfs: { loadedAt: '2026-12-01T00:00:00Z', routes: 2, stops: 2, trips: 2 },
+  gtfsError: null,
+  realtime: { vehicles: 2, updatedAt: '2026-12-03T15:00:00Z', error: null }
 }
 
 function makeService(overrides: { fetcher?: (url: string, timeoutMs?: number) => Promise<unknown> } = {}) {
   let time = T0
   const fetcher =
     overrides.fetcher ??
-    (async (url: string) => (url.includes('rede') ? rawNetwork : rawVehicles))
+    (async (url: string) => {
+      if (url.endsWith('/routes')) return routes
+      if (url.includes('/routes/1')) return routeDetail
+      if (url.includes('/vehicles')) return vehicles
+      if (url.includes('/stops/near')) return stops
+      if (url.includes('/stops/search')) return stops
+      if (url.includes('/stops/10/arrivals')) return arrivals
+      if (url.includes('/stops/10')) return stops[0]
+      if (url.includes('/status')) return status
+      throw new Error(`URL inesperada: ${url}`)
+    })
   const service = createService({ fetchJson: fetcher, now: () => time })
   return {
     service,
@@ -104,7 +178,7 @@ describe('service', () => {
     expect(await service.findLine('999')).toBeNull()
   })
 
-  it('devolve as duas direções da rota com polyline decodificada', async () => {
+  it('devolve as duas direções da rota com traçado', async () => {
     const { service } = makeService()
     const route = await service.getRoute('024')
     expect(route?.directions).toHaveLength(2)
@@ -115,16 +189,16 @@ describe('service', () => {
 
   it('ordena pontos próximos por distância e respeita o raio', async () => {
     const { service } = makeService()
-    const stops = await service.getStops({ lat: -15.6, lng: -56.1, radius: 500 })
-    expect(stops).toHaveLength(1)
-    expect(stops[0]).toMatchObject({ id: '10', distancia: 0 })
+    const nearby = await service.getStops({ lat: -15.6, lng: -56.1, radius: 500 })
+    expect(nearby).toHaveLength(1)
+    expect(nearby[0]).toMatchObject({ id: '10', distancia: 0 })
   })
 
-  it('calcula chegadas no ponto a partir da telemetria', async () => {
+  it('calcula chegadas no ponto', async () => {
     const { service } = makeService()
-    const arrivals = await service.getArrivals('10', 5)
-    expect(arrivals).toHaveLength(1)
-    expect(arrivals[0]).toMatchObject({ linhaNumero: '024', etaTexto: '5 min' })
+    const list = await service.getArrivals('10', 5)
+    expect(list).toHaveLength(1)
+    expect(list[0]).toMatchObject({ linhaNumero: '024', etaTexto: '5 min', confiavel: true })
   })
 
   it('mantém o último dado bom quando a fonte cai', async () => {
@@ -132,30 +206,33 @@ describe('service', () => {
     const { service, advance } = makeService({
       fetcher: async (url: string) => {
         if (fail) throw new Error('fonte fora do ar')
-        return url.includes('rede') ? rawNetwork : rawVehicles
+        if (url.includes('/vehicles')) return vehicles
+        if (url.endsWith('/routes')) return routes
+        if (url.includes('/status')) return status
+        return []
       }
     })
 
     expect(await service.getVehicles()).toHaveLength(2)
     fail = true
-    advance(9_000)
+    advance(11_000)
 
     expect(await service.getVehicles()).toHaveLength(2)
-    const status = await service.getStatus()
-    expect(status.stale).toBe(true)
-    expect(status.ultimoErro).toContain('fora do ar')
+    const result = await service.getStatus()
+    expect(result.stale).toBe(true)
+    expect(result.ultimoErro).toContain('fora do ar')
   })
 
   it('resume o status do sistema', async () => {
     const { service } = makeService()
-    const status = await service.getStatus()
-    expect(status).toMatchObject({
+    const result = await service.getStatus()
+    expect(result).toMatchObject({
       online: true,
       veiculos: 2,
       linhas: 2,
       pontos: 2,
       trajetos: 2,
-      versao: '1.2.0'
+      versao: '1.3.0'
     })
   })
 

@@ -231,17 +231,45 @@
   cursor: grabbing;
 }
 
-/* ---------- Utilidades ---------- */
-.map-fade {
-  animation: fade-in 200ms ease-out both;
-}
+/* ---------- Modo leve: celular fraco / movimento reduzido ---------- */
+@media (max-width: 1024px), (prefers-reduced-motion: reduce) {
+  .glass {
+    background: var(--surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 
-.spin-slow {
-  animation: spin 1.2s linear infinite;
-}
+  .sheet {
+    transition: none;
+    will-change: auto;
+  }
 
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
+  .bus-pin {
+    box-shadow: none;
+    transition: none;
+  }
+
+  .bus-pin--selected {
+    animation: none;
+  }
+
+  .map-fade {
+    animation: none;
+  }
+
+  .leaflet-tile-pane {
+    filter: none;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+

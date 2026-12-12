@@ -12,7 +12,22 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: false,
-    chunkSizeWarningLimit: 900
+    target: 'es2019',
+    cssCodeSplit: true,
+    assetsInlineLimit: 4096,
+    chunkSizeWarningLimit: 300,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined
+          if (id.includes('leaflet')) return 'leaflet'
+          if (id.includes('@tanstack')) return 'query'
+          if (id.includes('qrcode')) return 'qrcode'
+          if (id.includes('react-dom') || id.includes('react/') || id.includes('scheduler')) return 'react'
+          return 'vendor'
+        }
+      }
+    }
   },
   test: {
     environment: 'jsdom',

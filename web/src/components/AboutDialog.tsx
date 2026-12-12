@@ -31,7 +31,7 @@ export function AboutDialog({
           <div>
             <p className="text-xs font-bold text-slate-800 dark:text-slate-100">Mapa ao vivo</p>
             <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-              Posições atualizadas a cada 10 segundos, com a cor de cada linha e os dois sentidos
+              Posições atualizadas a cada 10 a 20 segundos, com a cor de cada linha e os dois sentidos
               do itinerário.
             </p>
           </div>
@@ -42,14 +42,14 @@ export function AboutDialog({
           <div>
             <p className="text-xs font-bold text-slate-800 dark:text-slate-100">Fonte dos dados</p>
             <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-              Telemetria pública da frota, via{' '}
+              Horários e posições da frota MTU/Cittati, via{' '}
               <a
-                href="https://pontoos.com.br"
+                href="https://mapamtu.hopto.org"
                 target="_blank"
                 rel="noreferrer noopener"
                 className="inline-flex items-center gap-0.5 font-semibold text-brand-600 hover:underline dark:text-brand-300"
               >
-                pontoos.com.br
+                mapa MTU
                 <ExternalLink size={10} />
               </a>
               . O BusJá não é o site oficial do transporte municipal.
