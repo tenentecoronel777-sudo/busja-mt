@@ -23,8 +23,11 @@ export function useLowEnd(): boolean {
     const saveData = connection?.saveData === true
     const slowNetwork = /(^|-)2g$/.test(connection?.effectiveType ?? '')
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const smallScreen = window.matchMedia('(max-width: 640px)').matches
 
-    setLowEnd(saveData || slowNetwork || cores <= 4 || memory <= 2 || reducedMotion)
+    setLowEnd(
+      saveData || slowNetwork || smallScreen || cores <= 4 || memory <= 2 || reducedMotion
+    )
   }, [])
 
   return lowEnd

@@ -15,9 +15,12 @@ import { directionColor, lineColor } from '../lib/colors'
 import type { RouteResult, Stop, Vehicle } from '../lib/types'
 
 const CENTER: [number, number] = [-15.601, -56.0974]
-const LIGHT_TILES = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'
-const DARK_TILES = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>'
+const LIGHT_TILES =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'
+const DARK_TILES =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'
+const ATTRIBUTION =
+  'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'
 
 const escapeHtml = (value: string): string =>
   value.replace(/[&<>"']/g, (character) => {
@@ -244,11 +247,19 @@ const VehiclesLayer = memo(function VehiclesLayer({
   lite: boolean
   onSelectVehicle: (vehicle: Vehicle) => void
 }) {
-  const [zoom, setZoom] = useState(12)
-  const iconCache = useRef(new Map<string, L.DivIcon>())
   const map = useMap()
-  useMapEvents({ zoomend: (event) => setZoom((event.target as L.Map).getZoom()) })
+  const [zoom, setZoom] = useState(12)
+  const [bounds, setBounds] = useState(() => map.getBounds())
+  const iconCache = useRef(new Map<string, L.DivIcon>())
+  useMapEvents({
+    zoomend: (event) => setZoom((event.target as L.Map).getZoom()),
+    moveend: () => setBounds(map.getBounds())
+  })
   useEffect(() => setZoom(map.getZoom()), [map])
+
+  useEffect(() => {
+    setBounds(map.getBounds())
+  }, [map, vehicles])
 
   const iconFor = (label: string, color: string, selected: boolean, mini: boolean) => {
     const key = `${label}|${color}|${selected}|${mini}`
@@ -267,25 +278,25 @@ const VehiclesLayer = memo(function VehiclesLayer({
     return icon
   }
 
-  const { focused, others } = useMemo(() => {
+  const { highlighted, others } = useMemo(() => {
+    const visible = vehicles.filter((vehicle) =>
+      bounds.pad(0.15).contains([vehicle.lat, vehicle.lng])
+    )
     const hasSelection = Boolean(selectedLineId || selectedLineNumero)
-    const focusedList: Vehicle[] = []
+    const highlightedList: Vehicle[] = []
     const otherList: Vehicle[] = []
-    for (const vehicle of vehicles) {
-      const isFocused =
-        !hasSelection ||
-        vehicle.linhaId === selectedLineId ||
-        vehicle.linhaNumero === selectedLineNumero
-      if (isFocused) focusedList.push(vehicle)
+    for (const vehicle of visible) {
+      const matches =
+        hasSelection &&
+        (vehicle.linhaId === selectedLineId || vehicle.linhaNumero === selectedLineNumero)
+      if (matches) highlightedList.push(vehicle)
       else otherList.push(vehicle)
     }
     return {
-      focused: focusedList.slice(0, lite ? 40 : 120),
-      others: otherList.slice(0, lite ? 90 : 300)
+      highlighted: highlightedList.slice(0, 30),
+      others: otherList.slice(0, lite ? 80 : 160)
     }
-  }, [vehicles, selectedLineId, selectedLineNumero, lite])
-
-  const showLabels = !lite && zoom >= 13
+  }, [vehicles, selectedLineId, selectedLineNumero, lite, bounds])
 
   return (
     <>
@@ -303,31 +314,14 @@ const VehiclesLayer = memo(function VehiclesLayer({
           eventHandlers={{ click: () => onSelectVehicle(vehicle) }}
         />
       ))}
-      {focused.map((vehicle) => {
-        const highlighted = Boolean(selectedLineId || selectedLineNumero)
+      {highlighted.map((vehicle) => {
         const color = lineColor(vehicle.linhaNumero || vehicle.linhaId || 'bus')
-        if (!showLabels && !highlighted) {
-          return (
-            <CircleMarker
-              key={vehicle.id}
-              center={[vehicle.lat, vehicle.lng]}
-              radius={5}
-              pathOptions={{
-                color: '#ffffff',
-                weight: 1.5,
-                fillColor: color,
-                fillOpacity: 1
-              }}
-              eventHandlers={{ click: () => onSelectVehicle(vehicle) }}
-            />
-          )
-        }
         return (
           <Marker
             key={vehicle.id}
             position={[vehicle.lat, vehicle.lng]}
-            icon={iconFor(vehicle.linhaNumero || '—', color, highlighted, zoom < 12 && !highlighted)}
-            zIndexOffset={highlighted ? 500 : 0}
+            icon={iconFor(vehicle.linhaNumero || '—', color, true, false)}
+            zIndexOffset={500}
             eventHandlers={{ click: () => onSelectVehicle(vehicle) }}
           />
         )
