@@ -1,44 +1,55 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  readFavorites,
-  saveFavorites,
-  toggleLine,
-  toggleStop,
-  type FavoriteLine,
-  type FavoriteStop,
-  type Favorites
-} from '../lib/favorites'
+  loadFavorites,
+  persistFavorites,
+  toggleLine as toggleLineIn,
+  toggleStop as toggleStopIn,
+  type Favorites,
+  type SavedLine,
+  type SavedStop
+} from '../domain/favorites'
 
 export function useFavorites() {
-  const [favorites, setFavorites] = useState<Favorites>(() => readFavorites())
+  const [favorites, setFavorites] = useState<Favorites>(() => loadFavorites())
 
   useEffect(() => {
-    const sync = () => setFavorites(readFavorites())
+    const sync = () => setFavorites(loadFavorites())
     window.addEventListener('storage', sync)
     return () => window.removeEventListener('storage', sync)
   }, [])
 
-  const update = useCallback((next: Favorites) => {
-    setFavorites(next)
-    saveFavorites(next)
+  const toggleLine = useCallback((line: SavedLine) => {
+    setFavorites((current) => {
+      const next = toggleLineIn(current, line)
+      persistFavorites(next)
+      return next
+    })
   }, [])
 
-  const favoriteLine = useCallback(
-    (line: FavoriteLine) => update(toggleLine(readFavorites(), line)),
-    [update]
+  const toggleStop = useCallback((stop: SavedStop) => {
+    setFavorites((current) => {
+      const next = toggleStopIn(current, stop)
+      persistFavorites(next)
+      return next
+    })
+  }, [])
+
+  const isLineSaved = useCallback(
+    (lineId: string) => favorites.lines.some((item) => item.id === lineId),
+    [favorites.lines]
   )
 
-  const favoriteStop = useCallback(
-    (stop: FavoriteStop) => update(toggleStop(readFavorites(), stop)),
-    [update]
+  const isStopSaved = useCallback(
+    (stopId: string) => favorites.stops.some((item) => item.id === stopId),
+    [favorites.stops]
   )
 
   return {
     lines: favorites.lines,
     stops: favorites.stops,
-    isFavoriteLine: (id: string) => favorites.lines.some((line) => line.id === id),
-    isFavoriteStop: (id: string) => favorites.stops.some((stop) => stop.id === id),
-    favoriteLine,
-    favoriteStop
+    toggleLine,
+    toggleStop,
+    isLineSaved,
+    isStopSaved
   }
 }

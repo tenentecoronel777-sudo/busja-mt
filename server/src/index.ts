@@ -7,11 +7,19 @@ const server = app.listen(config.port, config.host, () => {
   console.log(`BusJá v${config.version} em http://${config.host}:${config.port}`)
 })
 
-const shutdown = (signal: string) => {
+let closing = false
+
+function shutdown(signal: NodeJS.Signals): void {
+  if (closing) return
+  closing = true
   console.log(`[busja] ${signal} recebido, encerrando...`)
-  server.close(() => process.exit(0))
-  setTimeout(() => process.exit(1), 8_000).unref()
+  const force = setTimeout(() => process.exit(1), 8_000)
+  force.unref()
+  server.close(() => {
+    clearTimeout(force)
+    process.exit(0)
+  })
 }
 
-process.on('SIGTERM', () => shutdown('SIGTERM'))
-process.on('SIGINT', () => shutdown('SIGINT'))
+process.on('SIGTERM', shutdown)
+process.on('SIGINT', shutdown)

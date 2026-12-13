@@ -1,18 +1,18 @@
 import { useCallback, useState } from 'react'
 
-export type GeoStatus = 'idle' | 'loading' | 'ready' | 'error'
+export type GeolocationStatus = 'idle' | 'loading' | 'ready' | 'error'
 
-export interface GeoState {
-  status: GeoStatus
+export interface GeolocationState {
+  status: GeolocationStatus
   lat: number | null
   lng: number | null
   error: string | null
 }
 
-const INITIAL: GeoState = { status: 'idle', lat: null, lng: null, error: null }
+const INITIAL: GeolocationState = { status: 'idle', lat: null, lng: null, error: null }
 
 export function useGeolocation() {
-  const [state, setState] = useState<GeoState>(INITIAL)
+  const [state, setState] = useState<GeolocationState>(INITIAL)
 
   const request = useCallback(() => {
     if (!('geolocation' in navigator)) {
@@ -31,11 +31,15 @@ export function useGeolocation() {
         })
       },
       (error) => {
-        const message =
-          error.code === error.PERMISSION_DENIED
-            ? 'Permissão de localização negada.'
-            : 'Não foi possível obter sua localização.'
-        setState({ status: 'error', lat: null, lng: null, error: message })
+        setState({
+          status: 'error',
+          lat: null,
+          lng: null,
+          error:
+            error.code === error.PERMISSION_DENIED
+              ? 'Permissão de localização negada.'
+              : 'Não foi possível obter sua localização.'
+        })
       },
       { enableHighAccuracy: true, timeout: 10_000, maximumAge: 30_000 }
     )

@@ -1,14 +1,14 @@
 {
-  "name": "BusJá — ônibus de Cuiabá",
+  "name": "BusJá — ônibus de Cuiabá e Várzea Grande",
   "short_name": "BusJá",
-  "description": "Acompanhe os ônibus de Cuiabá e Várzea Grande em tempo real: mapa, linhas, paradas e previsão de chegada.",
+  "description": "Ônibus de Cuiabá e Várzea Grande em tempo real: mapa, linhas, paradas e previsão de chegada.",
   "lang": "pt-BR",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#f1f5f9",
-  "theme_color": "#03a2ef",
+  "background_color": "#0b0b12",
+  "theme_color": "#7c3aed",
   "categories": ["travel", "navigation", "utilities"],
   "icons": [
     {
@@ -28,6 +28,11 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
     }
   ]
 }

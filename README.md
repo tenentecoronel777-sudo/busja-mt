@@ -1,59 +1,55 @@
-# BusJá 1.3 — ônibus em tempo real (Cuiabá / Várzea Grande)
+# BusJá 2.0 — ônibus de Cuiabá e Várzea Grande em tempo real
 
-Site gratuito e sem anúncios: mapa ao vivo, busca de linhas e paradas, itinerário no mapa e previsão de chegada com dados da frota de Cuiabá e Várzea Grande.
+Site gratuito e sem anúncios para acompanhar a frota de ônibus de Cuiabá e Várzea Grande (MT) no mapa, em tempo real.
 
 - **Site:** https://busja-mt.onrender.com
-- **Versão:** 1.3.0
+- **Versão:** 2.0.0
 - **Fonte dos dados:** GTFS e GPS da frota MTU/Cittati, servidos por `mapamtu.hopto.org`
-
-## Novidades da 1.3
-
-- **Nova fonte de dados**: saiu a telemetria do `pontoos.com.br`; entrou o GTFS oficial (Cittati) e o GPS ao vivo da frota MTU.
-- **Mais informação por veículo**: linha, sentido, `tripId`, atraso, próximo ponto, rumo e velocidade.
-- **Horários programados**: o GTFS permite previsão por tabela quando não há GPS.
-- **Celular fraco**: carregamento dividido em partes, mapa sob demanda, marcadores em canvas, modo leve automático e polling adaptativo.
-- **Mapa mais leve**: tiles Esri, sem retina em modo leve, animações curtas e menos marcadores.
 
 ## Funcionalidades
 
-- **Mapa ao vivo** (Leaflet) com ônibus atualizados a cada 10 s (20 s em modo leve).
-- **Layout responsivo mobile-first**: gaveta arrastável no celular e painel lateral no PC.
-- **Busca de linhas e paradas**, com detalhes, itinerário e sentidos (ida/volta) em duas cores.
-- **Previsão de chegada** por parada, usando GPS quando disponível e a tabela do GTFS como alternativa, sem inventar dados.
-- **Status honesto**: online/atrasado/offline e aviso “dados de X minutos atrás” quando a fonte falha, mantendo a última posição conhecida.
-- **Tema claro e escuro**, mapa minimalista com tiles Esri.
-- **PWA instalável** (manifest, service worker, ícones) com shell offline.
-- **Sobre** com versão, fonte dos dados, aviso de projeto não oficial e créditos.
-- **Doação voluntária por Pix** com QR Code local e payload validado.
-- **API v1** em `/api/v1`, mantendo os endpoints antigos por compatibilidade.
+- **Mapa ao vivo** com os ônibus atualizados a cada poucos segundos.
+- **Detalhes do ônibus:** linha, sentido, destino, empresa, placa, velocidade, atraso, próximo ponto, idade do sinal e estado (em movimento, parado ou sem sinal).
+- **Previsão de chegada por parada**, com indicação honesta de origem: telemetria em tempo real ou estimativa pela tabela do GTFS.
+- **Busca de linhas e paradas**, incluindo paradas próximas pela localização.
+- **Favoritos** de linhas e paradas, salvos no aparelho.
+- **Filtros do mapa** por estado do veículo e camadas, com modo de desempenho automático/leve/completo.
+- **Painel de alertas da frota:** sinal atrasado, ônibus parado, atraso alto, velocidade suspeita e veículo sem linha identificada.
+- **PWA instalável** com shell offline e última resposta boa da API em cache.
+- **Tema claro e escuro**, seguindo o sistema com botão de alternância.
+- **Doação voluntária por Pix** com QR Code gerado localmente.
 
 ## Stack
 
 - Front-end: React 19 + Vite + TypeScript + Tailwind CSS, React Query e Leaflet.
 - Back-end: Node.js + Express 5 + TypeScript.
-- Testes: Vitest (front e back). Monorepo com npm workspaces.
+- Testes: Vitest e Supertest. Monorepo com npm workspaces.
 
 ## Estrutura
 
 ```
 server/src/
-  app.ts          rotas da API v1, compatibilidade e segurança
-  service.ts      linhas, trajetos, veículos, paradas, chegadas e status
-  upstream.ts     cliente da fonte MTU/Cittati, normalização e cache
-  cache.ts        cache com stale-if-error
-  eta.ts          formatação e estimativa de chegada
-  donation.ts     payload Pix com CRC-16
-  config.ts       constantes, URLs e versão
-  types.ts        tipos compartilhados
+  index.ts            inicialização e desligamento graceful
+  app.ts              Express, segurança, rate limit e estáticos
+  config.ts           portas, URLs, TTLs e constantes
+  api/                rotas v1 e aliases legados
+  domain/             tipos públicos, ETA, Pix, geo e texto
+  upstream/           cliente MTU/Cittati, normalização e cache
+  shapes/             casamento geométrico GPS -> trajeto
+  service/            regras de linhas, veículos, paradas e chegadas
 web/src/
-  App.tsx         estado central, queries e composição do layout
-  components/     mapa, painel, gaveta, busca, detalhes, Sobre e Pix
-  hooks/          geolocalização, tema e detecção de celular fraco
-  lib/            cliente da API, formatação e tipos
-  styles.css      tokens, Tailwind, mapa e marcadores
-server/tests/     testes do back-end
-web/src/          testes do front-end junto aos módulos
-render.yaml       blueprint de deploy
+  App.tsx             composição, queries e folhas de detalhe
+  main.tsx            React Query, CSS do Leaflet e service worker
+  api/                cliente tipado da API e hooks de query
+  domain/             tipos, formatação, frota, cores e favoritos
+  hooks/              tema, desempenho, geolocalização, rede, instalador
+  components/
+    layout/           AppLayout, Sidebar, MobileDrawer, MapChrome
+    map/              BusMap (Leaflet carregado sob demanda)
+    navigation/       ExplorerPanel e abas
+    panels/           Linhas, Paradas, Favoritos, Alertas, Filtros, Doação
+    sheets/           Linha, Parada, Veículo, Filtros e Menu
+    ui/               primitivos visuais compartilhados
 ```
 
 ## Desenvolvimento
@@ -78,8 +74,6 @@ Variáveis opcionais:
 
 ## API
 
-Endpoints novos:
-
 ```
 GET /healthz
 GET /api/v1/version
@@ -87,14 +81,17 @@ GET /api/v1/status
 GET /api/v1/lines?q=
 GET /api/v1/lines/:id
 GET /api/v1/lines/:id/route
-GET /api/v1/vehicles
+GET /api/v1/lines/:id/vehicles
+GET /api/v1/vehicles?line=
 GET /api/v1/stops?q=&lat=&lng=&radius=
-GET /api/v1/stops/:id/arrivals
+GET /api/v1/stops/:id
+GET /api/v1/stops/:id/arrivals?limit=
+GET /api/v1/stops/:id/board
 GET /api/v1/alerts
 GET /api/v1/donation
 ```
 
-Endpoints legados mantidos: `/api/status`, `/api/linhas`, `/api/pontos`, `/api/veiculos`, `/api/trajetos`, `/api/chegadas`, `/api/alertas`, `/api/doacao`.
+Aliases legados: `/api/status`, `/api/linhas`, `/api/pontos`, `/api/veiculos`, `/api/trajetos`, `/api/chegadas`, `/api/alertas`, `/api/doacao`.
 
 ## Deploy
 
@@ -110,4 +107,4 @@ O deploy é feito no Render a partir da branch `main`:
 
 Os dados vêm do GTFS e do GPS da frota de transporte coletivo de Cuiabá e Várzea Grande, publicados pelo sistema MTU/Cittati e acessados por meio do serviço aberto `mapamtu.hopto.org`. Todo o processamento, os cálculos de chegada, a interface e o mapa são deste projeto. Os tiles do mapa são da Esri.
 
-Projeto **não oficial**, sem vínculo com prefeituras ou empresas de transporte. As previsões são estimativas e podem variar. Não use o site para decisões de segurança.
+Projeto **não oficial**, sem vínculo com prefeituras ou empresas de transporte. As previsões são estimativas e podem variar. A telemetria não informa se um ônibus está quebrado: o site mostra apenas o que os dados permitem afirmar. Não use o site para decisões de segurança.

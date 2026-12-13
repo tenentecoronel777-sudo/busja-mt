@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createService } from '../src/service.js'
+import { createService } from '../src/service/bus-service.js'
 
 const T0 = Date.parse('2026-12-03T15:00:00Z')
 
@@ -15,7 +15,7 @@ const stops = [
     code: 'ESTAÇÃO',
     lat: -15.6,
     lon: -56.1,
-    routes: [{ id: '1', short: '024', long: 'Tijucal', color: null, textColor: null, type: 3 }]
+    routes: [routes[0]]
   },
   {
     id: '11',
@@ -23,7 +23,7 @@ const stops = [
     code: '',
     lat: -15.61,
     lon: -56.11,
-    routes: [{ id: '1', short: '024', long: 'Tijucal', color: null, textColor: null, type: 3 }]
+    routes: [routes[0]]
   }
 ]
 
@@ -77,14 +77,14 @@ const vehicles = {
       lon: -56.1,
       bearing: 90,
       speed: 25,
-      tripId: 'trip-1',
       routeId: '1',
+      patternId: 56,
       dir: 0,
       ts: 1797000000,
       headsign: 'Centro',
-      patternId: 56,
       nextStop: 'Avenida A',
-      delay: 0,
+      delay: 120,
+      age: 20,
       empresa: { id: 'cmt', nome: 'CMT', cor: '#1F3D99', logo: null },
       route: routes[0]
     },
@@ -95,14 +95,13 @@ const vehicles = {
       lon: -56.105,
       bearing: null,
       speed: null,
-      tripId: null,
       routeId: '2',
       dir: 0,
-      ts: null,
       headsign: null,
       patternId: null,
       nextStop: null,
       delay: null,
+      age: null,
       empresa: null,
       route: routes[1]
     }
@@ -120,8 +119,8 @@ const arrivals = {
       patternId: 56,
       next: [
         {
-          secs: 43800,
-          sched: 43800,
+          secs: 300,
+          sched: 300,
           realtime: true,
           vehicle: '1234',
           tripId: 'trip-1',
@@ -139,11 +138,13 @@ const status = {
   realtime: { vehicles: 2, updatedAt: '2026-12-03T15:00:00Z', error: null }
 }
 
-function makeService(overrides: { fetcher?: (url: string, timeoutMs?: number) => Promise<unknown> } = {}) {
+type Fetcher = (url: string, timeoutMs?: number) => Promise<unknown>
+
+function makeService(overrides: { fetcher?: Fetcher } = {}) {
   let time = T0
-  const fetcher =
+  const fetcher: Fetcher =
     overrides.fetcher ??
-    (async (url: string) => {
+    (async (url) => {
       if (url.endsWith('/routes')) return routes
       if (url.includes('/routes/1')) return routeDetail
       if (url.includes('/vehicles')) return vehicles
@@ -154,7 +155,11 @@ function makeService(overrides: { fetcher?: (url: string, timeoutMs?: number) =>
       if (url.includes('/status')) return status
       throw new Error(`URL inesperada: ${url}`)
     })
-  const service = createService({ fetchJson: fetcher, now: () => time })
+  const service = createService({
+    fetchJson: fetcher,
+    now: () => time,
+    shapes: null
+  })
   return {
     service,
     advance: (ms: number) => {
@@ -163,28 +168,30 @@ function makeService(overrides: { fetcher?: (url: string, timeoutMs?: number) =>
   }
 }
 
-describe('service', () => {
-  it('lista linhas com contagem de veículos e busca sem acento', async () => {
+describe('serviço de ônibus', () => {
+  it('lista linhas com frota ativa e busca sem acento', async () => {
     const { service } = makeService()
     const lines = await service.getLines('tijucal')
     expect(lines).toHaveLength(1)
     expect(lines[0]).toMatchObject({ numero: '024', veiculosAtivos: 1 })
   })
 
-  it('encontra linha por id ou número', async () => {
+  it('encontra linha por id, número ou nome', async () => {
     const { service } = makeService()
     expect((await service.findLine('024'))?.id).toBe('1')
     expect((await service.findLine('1'))?.numero).toBe('024')
+    expect((await service.findLine('024 Tijucal'))?.id).toBe('1')
     expect(await service.findLine('999')).toBeNull()
   })
 
-  it('devolve as duas direções da rota com traçado', async () => {
+  it('devolve as duas direções da rota com traçado e paradas', async () => {
     const { service } = makeService()
     const route = await service.getRoute('024')
     expect(route?.directions).toHaveLength(2)
     expect(route?.directions[0]?.sentido).toBe('ida')
     expect(route?.directions[0]?.path[0]?.[0]).toBeCloseTo(-15.6, 4)
     expect(route?.directions[0]?.stops).toHaveLength(2)
+    expect(route?.directions[0]?.agency).toBe('CMT')
   })
 
   it('ordena pontos próximos por distância e respeita o raio', async () => {
@@ -194,17 +201,38 @@ describe('service', () => {
     expect(nearby[0]).toMatchObject({ id: '10', distancia: 0 })
   })
 
-  it('calcula chegadas no ponto', async () => {
+  it('monta veículos com atraso, idade do sinal e próxima parada', async () => {
+    const { service } = makeService()
+    const list = await service.getVehicles({ line: '024' })
+    expect(list).toHaveLength(1)
+    expect(list[0]).toMatchObject({
+      id: 'v1',
+      prefixo: '1234',
+      linhaNumero: '024',
+      atrasoMin: 2,
+      idadeSinal: 20,
+      proximaParada: 'Avenida A',
+      rotaEstimada: false
+    })
+    expect(list[0]?.geradoEm).toBe(T0)
+  })
+
+  it('calcula chegadas no ponto com telemetria', async () => {
     const { service } = makeService()
     const list = await service.getArrivals('10', 5)
     expect(list).toHaveLength(1)
-    expect(list[0]).toMatchObject({ linhaNumero: '024', etaTexto: '5 min', confiavel: true })
+    expect(list[0]).toMatchObject({
+      linhaNumero: '024',
+      etaTexto: '5 min',
+      origem: 'telemetria',
+      confiavel: true
+    })
   })
 
-  it('mantém o último dado bom quando a fonte cai', async () => {
+  it('mantém o último dado bom quando a fonte cai e reporta stale', async () => {
     let fail = false
     const { service, advance } = makeService({
-      fetcher: async (url: string) => {
+      fetcher: async (url) => {
         if (fail) throw new Error('fonte fora do ar')
         if (url.includes('/vehicles')) return vehicles
         if (url.endsWith('/routes')) return routes
@@ -228,12 +256,14 @@ describe('service', () => {
     const result = await service.getStatus()
     expect(result).toMatchObject({
       online: true,
+      stale: false,
       veiculos: 2,
       linhas: 2,
       pontos: 2,
       trajetos: 2,
-      versao: '1.3.1'
+      versao: '2.0.0'
     })
+    expect(result.veiculosIdentificados).toBe(2)
   })
 
   it('gera alertas de chegada por ponto e linha', async () => {
@@ -241,5 +271,13 @@ describe('service', () => {
     const alerts = await service.getAlerts({ stops: ['10'], lines: ['024'], minutes: 10 })
     expect(alerts).toHaveLength(1)
     expect(alerts[0]).toMatchObject({ ponto: '10', stopNome: 'Ponto A', linha: '024' })
+  })
+
+  it('monta o painel do ponto agrupado por linha', async () => {
+    const { service } = makeService()
+    const board = await service.getBoard('10')
+    expect(board.stop).toMatchObject({ id: '10', nome: 'Ponto A' })
+    expect(board.grupos[0]).toMatchObject({ linhaNumero: '024' })
+    expect(board.tempoReal).toBe(true)
   })
 })

@@ -1,22 +1,45 @@
 import { describe, expect, it } from 'vitest'
-import { createShapeIndex, type ShapeIndex } from '../src/shapes.js'
-import type { Upstream } from '../src/upstream.js'
+import { createShapeIndex, type ShapeIndex } from '../src/shapes/shape-index.js'
+import type { UpstreamClient } from '../src/upstream/client.js'
+import type { Snapshot } from '../src/upstream/snapshot.js'
+import type {
+  UpstreamArrivals,
+  UpstreamRoute,
+  UpstreamRouteDetail,
+  UpstreamStatus,
+  UpstreamStop,
+  UpstreamVehiclesFeed
+} from '../src/upstream/normalize.js'
 
-const routeA = { id: 'a', short: '100', long: 'Norte / Sul', color: null, textColor: null, type: 3 }
-const routeB = { id: 'b', short: '200', long: 'Leste / Oeste', color: null, textColor: null, type: 3 }
+const routeA: UpstreamRoute = {
+  id: 'a',
+  short: '100',
+  long: 'Norte / Sul',
+  color: null,
+  textColor: null,
+  type: 3
+}
+const routeB: UpstreamRoute = {
+  id: 'b',
+  short: '200',
+  long: 'Leste / Oeste',
+  color: null,
+  textColor: null,
+  type: 3
+}
 
-const horizontal = [
+const horizontal: Array<[number, number]> = [
   [-15.6, -56.11],
   [-15.6, -56.1],
   [-15.6, -56.09]
-] as Array<[number, number]>
-const vertical = [
+]
+const vertical: Array<[number, number]> = [
   [-15.61, -56.1],
   [-15.6, -56.1],
   [-15.59, -56.1]
-] as Array<[number, number]>
+]
 
-function detail(route: typeof routeA, shape: Array<[number, number]>, stopLat: number, stopLng: number) {
+function detail(route: UpstreamRoute, shape: Array<[number, number]>): UpstreamRouteDetail {
   return {
     ...route,
     empresa: null,
@@ -25,13 +48,19 @@ function detail(route: typeof routeA, shape: Array<[number, number]>, stopLat: n
         dir: 0,
         patterns: [
           {
-            id: 1,
+            id: route.id === 'a' ? 1 : 2,
             dir: 0,
             headsign: 'Centro',
             trips: 4,
             stops: [
               { id: `${route.id}-1`, name: 'Início', code: null, lat: shape[0][0], lon: shape[0][1] },
-              { id: `${route.id}-2`, name: 'Meio', code: null, lat: stopLat, lon: stopLng },
+              {
+                id: `${route.id}-2`,
+                name: 'Meio',
+                code: null,
+                lat: shape[1][0],
+                lon: shape[1][1]
+              },
               { id: `${route.id}-3`, name: 'Fim', code: null, lat: shape[2][0], lon: shape[2][1] }
             ],
             shape
@@ -42,45 +71,45 @@ function detail(route: typeof routeA, shape: Array<[number, number]>, stopLat: n
   }
 }
 
-function fakeUpstream(): Upstream {
-  const routes = [routeA, routeB]
-  const details = new Map([
-    ['a', detail(routeA, horizontal, -15.6, -56.1)],
-    ['b', detail(routeB, vertical, -15.6, -56.1)]
+function snap<T>(value: T): Snapshot<T> {
+  return { value, updatedAt: Date.now(), stale: false, error: null }
+}
+
+function fakeUpstream(): UpstreamClient {
+  const details = new Map<string, UpstreamRouteDetail>([
+    ['a', detail(routeA, horizontal)],
+    ['b', detail(routeB, vertical)]
   ])
-  const snapshot = <T>(data: T) => ({ data, at: Date.now(), stale: false, error: null })
   return {
-    routes: async () => snapshot(routes),
-    route: async (id: string) => snapshot(details.get(id) ?? details.get('a')),
-    stopsSearch: async () => snapshot([]),
-    stopsNear: async () => snapshot([]),
-    stop: async () => snapshot({ id: 'x', name: '', code: null, lat: 0, lon: 0 }),
-    arrivals: async () =>
-      snapshot({
-        stop: { id: 'x', name: '', code: null, lat: 0, lon: 0 },
-        now: '',
-        realtimeOk: false,
-        arrivals: []
-      }),
-    vehicles: async () => snapshot({ updatedAt: null, error: null, vehicles: [] }),
-    status: async () =>
-      snapshot({
-        gtfs: null,
-        gtfsError: null,
-        realtime: { vehicles: 0, updatedAt: null, error: null }
-      })
-  } as unknown as Upstream
+    routes: async () => snap([routeA, routeB]),
+    route: async (id: string) => snap(details.get(id) ?? details.get('a')!),
+    stopsSearch: async () => snap<UpstreamStop[]>([]),
+    stopsNear: async () => snap<UpstreamStop[]>([]),
+    stop: async () => snap<UpstreamStop>({ id: 'x', name: '', code: null, lat: 0, lon: 0 }),
+    arrivals: async () => snap<UpstreamArrivals>({
+      stop: { id: 'x', name: '', code: null, lat: 0, lon: 0 },
+      now: '',
+      realtimeOk: false,
+      arrivals: []
+    }),
+    vehicles: async () => snap<UpstreamVehiclesFeed>({ updatedAt: null, error: null, vehicles: [] }),
+    status: async () => snap<UpstreamStatus>({
+      gtfs: null,
+      gtfsError: null,
+      realtime: { vehicles: 0, updatedAt: null, error: null }
+    })
+  }
 }
 
 async function waitReady(index: ShapeIndex): Promise<void> {
-  for (let attempt = 0; attempt < 50 && !index.ready(); attempt += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 20))
+  for (let attempt = 0; attempt < 100 && !index.ready(); attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 10))
   }
   expect(index.ready()).toBe(true)
 }
 
-describe('shape index', () => {
-  it('casa o veículo com o trajeto mais próximo e calcula o progresso', async () => {
+describe('índice de trajetos', () => {
+  it('casa o veículo com o trajeto mais próximo e calcula progresso', async () => {
     const index = createShapeIndex({ upstream: fakeUpstream() })
     await waitReady(index)
 

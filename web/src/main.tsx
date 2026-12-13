@@ -1,24 +1,22 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import 'leaflet/dist/leaflet.css'
-import App from './App'
 import './styles.css'
+import App from './App'
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
+      staleTime: 10_000,
+      gcTime: 5 * 60_000,
       retry: 1,
-      staleTime: 8_000,
       refetchOnWindowFocus: true
     }
   }
 })
 
-const root = document.getElementById('root')
-if (!root) throw new Error('Elemento #root não encontrado')
-
-createRoot(root).render(
+createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <App />
@@ -29,7 +27,7 @@ createRoot(root).render(
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {
-      // Sem service worker o site continua funcionando normalmente.
+      // A PWA é opcional: o site funciona sem o service worker.
     })
   })
 }

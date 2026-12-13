@@ -1,24 +1,60 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const here = path.dirname(fileURLToPath(import.meta.url))
+const moduleDir = path.dirname(fileURLToPath(import.meta.url))
 
-export const config = {
-  port: Number(process.env.PORT || 4173),
+function envNumber(name: string, fallback: number): number {
+  const raw = process.env[name]
+  if (!raw) return fallback
+  const parsed = Number(raw)
+  return Number.isFinite(parsed) ? parsed : fallback
+}
+
+export interface AppConfig {
+  port: number
+  host: string
+  version: string
+  city: string
+  center: { lat: number; lng: number }
+  upstreamUrl: string
+  source: string
+  webDist: string
+  requestTimeoutMs: number
+  retryMs: number
+  ttl: {
+    liveMs: number
+    arrivalsMs: number
+    stopsMs: number
+    networkMs: number
+    shapesMs: number
+  }
+  limits: {
+    maxStops: number
+    maxVehicles: number
+  }
+}
+
+/** Defaults para a frota de Cuiabá / Várzea Grande. Tudo pode vir do ambiente. */
+export const config: AppConfig = {
+  port: envNumber('PORT', 4173),
   host: process.env.HOST || '0.0.0.0',
-  version: process.env.APP_VERSION || '1.3.1',
-  upstreamUrl: process.env.UPSTREAM_URL || 'https://mapamtu.hopto.org/api',
-  networkTtlMs: 30 * 60 * 1000,
-  shapeTtlMs: 30 * 60 * 1000,
-  liveTtlMs: 10 * 1000,
-  stopsTtlMs: 10 * 60 * 1000,
-  arrivalsTtlMs: 15 * 1000,
-  staleRetryMs: 5 * 1000,
-  requestTimeoutMs: 12 * 1000,
-  maxStops: 80,
-  maxVehicles: 500,
-  webDist: path.resolve(here, '../../web/dist'),
-  center: { lat: -15.601, lng: -56.0974 },
+  version: process.env.APP_VERSION || '2.0.0',
   city: 'Cuiabá / Várzea Grande - MT',
-  source: 'MTU/Cittati (GTFS + GPS) via mapamtu.hopto.org'
+  center: { lat: -15.601, lng: -56.0974 },
+  upstreamUrl: process.env.UPSTREAM_URL || 'https://mapamtu.hopto.org/api',
+  source: 'MTU/Cittati (GTFS + GPS) via mapamtu.hopto.org',
+  webDist: path.resolve(moduleDir, '../../web/dist'),
+  requestTimeoutMs: 12_000,
+  retryMs: 5_000,
+  ttl: {
+    liveMs: 10_000,
+    arrivalsMs: 15_000,
+    stopsMs: 10 * 60_000,
+    networkMs: 30 * 60_000,
+    shapesMs: 30 * 60_000
+  },
+  limits: {
+    maxStops: 80,
+    maxVehicles: 500
+  }
 }
