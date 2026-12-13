@@ -1,0 +1,14 @@
+{
+  "name": "BusJá - ônibus ao vivo em Cuiabá",
+  "short_name": "BusJá",
+  "description": "Ônibus ao vivo de Cuiabá e Várzea Grande na sua máquina, sem anúncios.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a0808",
+  "theme_color": "#0a0808",
+  "lang": "pt-BR",
+  "orientation": "any",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

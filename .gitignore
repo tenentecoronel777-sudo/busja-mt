@@ -1,11 +1,4 @@
 node_modules/
-dist/
-coverage/
-*.log
-.DS_Store
+data/feedback.json
 .env
-.env.*
-!.env.example
-web/.vite/
-server/dist/
-web/dist/
+*.log
