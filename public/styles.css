@@ -558,10 +558,10 @@ html[data-theme="light"] #map::after {
   left: 10px;
   right: 10px;
   bottom: calc(var(--dock-h) + max(env(safe-area-inset-bottom), 10px) + 14px);
-  max-height: 40dvh;
+  max-height: 30dvh;
   display: flex;
   flex-direction: column;
-  border-radius: 26px;
+  border-radius: 22px;
   overflow: hidden;
   transition:
     max-height 0.35s cubic-bezier(0.22, 0.61, 0.36, 1),
