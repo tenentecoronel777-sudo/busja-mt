@@ -46,6 +46,8 @@ const CHANGELOG = [
       'Animações suaves ao trocar de aba e ao abrir a lista de ônibus.',
       'PIX com chave fixa, sem risco de editar errado.',
       'Melhorias de contraste, toque no celular e desempenho do mapa.',
+      'Menos marcadores no mapa: mostra só os ônibus visíveis na tela (ideal para celular fraco).',
+      'Animações e projeção de trajeto mais leves para não travar aparelhos simples.',
     ],
     removed: [
       'Aba Rotas e o planejador de trajetos.',

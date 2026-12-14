@@ -275,6 +275,74 @@ const busLayer = L.layerGroup().addTo(map);
 const userLayer = L.layerGroup().addTo(map);
 const followLayer = L.layerGroup().addTo(map);
 
+/* ---------------- culling de viewport (celular fraco) ---------------- */
+
+let viewportBounds = null;
+const VIEWPORT_PAD = 0.08; // 8% de margem ao redor da tela visível
+
+function computeViewportBounds() {
+  if (!map) return null;
+  const b = map.getBounds();
+  const padLat = (b.getNorth() - b.getSouth()) * VIEWPORT_PAD;
+  const padLng = (b.getEast() - b.getWest()) * VIEWPORT_PAD;
+  return {
+    south: b.getSouth() - padLat,
+    north: b.getNorth() + padLat,
+    west: b.getWest() - padLng,
+    east: b.getEast() + padLng,
+  };
+}
+
+function pointInViewport(lat, lng, bounds) {
+  if (!bounds) return true;
+  return lat >= bounds.south && lat <= bounds.north && lng >= bounds.west && lng <= bounds.east;
+}
+
+const MAX_VISIBLE_BUSES = 40;
+
+function updateViewportMarkers() {
+  viewportBounds = computeViewportBounds();
+  const selectedId = state.selectedBus;
+  const followId = state.follow?.busId;
+  const center = viewportBounds
+    ? { lat: (viewportBounds.south + viewportBounds.north) / 2, lng: (viewportBounds.west + viewportBounds.east) / 2 }
+    : null;
+
+  const candidates = [];
+  for (const [id, marker] of state.markers) {
+    const vehicle = state.vehicles.get(id);
+    if (!vehicle) continue;
+    const important = id === selectedId || id === followId;
+    const inView = pointInViewport(vehicle.lat, vehicle.lng, viewportBounds);
+    if (!inView && !important) {
+      if (map.hasLayer(marker)) marker.remove();
+      continue;
+    }
+    let dist = 0;
+    if (center) {
+      const dLat = vehicle.lat - center.lat;
+      const dLng = vehicle.lng - center.lng;
+      dist = Math.sqrt(dLat * dLat + dLng * dLng);
+    }
+    candidates.push({ id, marker, important, dist });
+  }
+
+  candidates.sort((a, b) => (a.important === b.important ? a.dist - b.dist : b.important - a.important));
+
+  const toKeep = new Set(candidates.slice(0, MAX_VISIBLE_BUSES).map((c) => c.id));
+  for (const c of candidates) {
+    if (toKeep.has(c.id)) {
+      if (!map.hasLayer(c.marker)) c.marker.addTo(busLayer);
+    } else {
+      if (map.hasLayer(c.marker)) c.marker.remove();
+    }
+  }
+}
+
+map.on('moveend zoomend', () => {
+  updateViewportMarkers();
+});
+
 $('#btn-zoom-in').addEventListener('click', () => map.zoomIn());
 $('#btn-zoom-out').addEventListener('click', () => map.zoomOut());
 
@@ -436,7 +504,7 @@ function busIcon(vehicle) {
 
 function updateMarkerStyle(vehicle) {
   const marker = state.markers.get(vehicle.id);
-  const el = marker?.getElement()?.querySelector('.bus-icon');
+  const el = marker?._icon?.querySelector('.bus-icon');
   if (!el) return;
   el.style.setProperty('--rot', `${vehicle.heading}deg`);
   el.querySelector('.bus-num').textContent = vehicle.lineNumber;
@@ -450,6 +518,7 @@ function updateMarkerStyle(vehicle) {
 }
 
 function tickMotion() {
+  if (state.motion.size === 0) return;
   const now = performance.now();
   for (const [id, marker] of state.markers) {
     const motion = state.motion.get(id);
@@ -509,7 +578,13 @@ function updateAccuracyCircle() {
 function upsertVehicle(raw) {
   const vehicle = normalizeVehicle(raw);
   if (!vehicle) return;
-  const located = locateVehicle(vehicle);
+  const previous = state.vehicles.get(vehicle.id);
+  const located = previous && previous.located && metersBetween(
+    { lat: vehicle.lat, lng: vehicle.lng },
+    { lat: previous.located.lat, lng: previous.located.lng }
+  ) < 10
+    ? previous.located
+    : locateVehicle(vehicle);
   vehicle.located = located;
   state.vehicles.set(vehicle.id, vehicle);
   let marker = state.markers.get(vehicle.id);
@@ -521,9 +596,10 @@ function upsertVehicle(raw) {
       title: `Linha ${vehicle.lineNumber} · ${vehicle.lineName}`,
     });
     marker.on('click', () => openBus(vehicle.id));
-    marker.addTo(busLayer);
     state.markers.set(vehicle.id, marker);
     updateMarkerStyle(vehicle);
+    const important = vehicle.id === state.selectedBus || vehicle.id === state.follow?.busId;
+    if (important || pointInViewport(located.lat, located.lng, viewportBounds)) marker.addTo(busLayer);
   } else {
     startMarkerMotion(vehicle.id, marker, located);
     updateMarkerStyle(vehicle);
@@ -566,6 +642,7 @@ function handleMessage(message) {
     state.lastUpdate = message.lastUpdate || null;
     setLive('live', `ao vivo · ${state.vehicles.size} ônibus`);
     refreshPanels();
+    updateViewportMarkers();
     return;
   }
   if (message.type === 'fleet') {
@@ -574,6 +651,7 @@ function handleMessage(message) {
     state.lastUpdate = Date.now();
     setLive('live', `ao vivo · ${state.vehicles.size} ônibus`);
     refreshPanels();
+    updateViewportMarkers();
     return;
   }
   if (message.type === 'status') {
@@ -1320,7 +1398,7 @@ window.busja = { setTab, state, render, refreshMarkerStyles };
 
 (async function init() {
   applySettings();
-  setInterval(tickMotion, 200);
+  setInterval(tickMotion, 1000);
   try {
     await loadRede();
     render();
