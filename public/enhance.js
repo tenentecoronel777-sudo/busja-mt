@@ -26,9 +26,21 @@ const writeJson = (key, value) => {
 
 const BANJAR = {
   repo: 'https://github.com/tenentecoronel777-sudo/busja-mt',
-  version: '1.3',
+  version: '1.3.1',
 };
 const CHANGELOG = [
+  {
+    v: '1.3.1',
+    date: '2026-12-14',
+    added: [
+      'Mapa mostra só os ônibus visíveis na tela (menos trabalho no celular fraco).',
+      'Atualização de posição a cada 1 segundo em vez de 5.',
+      'Pula projeção de trajeto se o ônibus se moveu pouco.',
+      'Animações de mapa mais leves para não travar aparelhos simples.',
+      'Painel inferior menor para deixar mais espaço ao mapa.',
+    ],
+    removed: [],
+  },
   {
     v: '1.3',
     date: '2026-12-13',

@@ -1,5 +1,5 @@
 /* BusJá - cache offline do shell, dados e tiles. */
-const VERSION = 'banjar-v26';
+const VERSION = 'banjar-v27';
 const SHELL = [
   '/',
   '/index.html',

@@ -1,15 +1,11 @@
 {
-  "name": "busja-mt",
-  "version": "1.3.0",
+  "name": "ponto-local",
+  "version": "1.0.0",
   "private": true,
-  "description": "BusJá — ônibus ao vivo de Cuiabá e Várzea Grande",
+  "description": "Ônibus ao vivo de Cuiabá e Várzea Grande, local e pessoal",
   "main": "server.js",
-  "engines": {
-    "node": ">=18"
-  },
   "scripts": {
-    "start": "node server.js",
-    "build": "echo 'skip build for vanilla JS app'"
+    "start": "node server.js"
   },
   "dependencies": {
     "express": "^4.21.2",
